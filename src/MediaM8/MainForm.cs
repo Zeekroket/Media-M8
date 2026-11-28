@@ -16,6 +16,9 @@ internal sealed class MainForm : Form
 
     private readonly SessionLogger _logger;
     private readonly DownloadQueueModel _downloadQueue = new();
+    private readonly QueueStore _queueStore;
+    private bool _queueSaved = true;
+    private string? _queueStorageError;
 
     private readonly MenuStrip _mainMenu = new();
     private readonly ToolStripMenuItem _checkUpdatesItem =
@@ -93,9 +96,10 @@ internal sealed class MainForm : Form
     private FormWindowState _lastNonMinimizedState = FormWindowState.Normal;
     private string? _completedFolder;
 
-    public MainForm(SessionLogger logger, bool showUpdateComplete = false)
+    public MainForm(SessionLogger logger, QueueStore queueStore, bool showUpdateComplete = false)
     {
         _logger = logger;
+        _queueStore = queueStore;
 
         Text = $"{AppInfo.Name} {AppInfo.Version}";
         StartPosition = FormStartPosition.CenterScreen;
@@ -127,6 +131,9 @@ internal sealed class MainForm : Form
             LayoutMainWindow();
         };
         Resize += (_, _) => MainWindowResized();
+        _queueStorageError = _queueStore.LoadInto(_downloadQueue);
+        _queueSaved = _queueStorageError is null;
+        UpdateQueueButtonText();
         _downloadQueue.Changed += DownloadQueue_Changed;
         ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
         ApplyCurrentTheme();
@@ -152,8 +159,24 @@ internal sealed class MainForm : Form
                     "Update complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
 
+            if (_queueStorageError is { } storageError)
+            {
+                _logger.Write(storageError, "QUEUE");
+                MessageBox.Show(this, storageError, "Queue storage unavailable",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+
             RestoreUpdateCheckCache();
             await EnsureFirstRunSetupAsync();
+            if (!IsDisposed && !Disposing && !_queueWorkerRunning)
+            {
+                if (_downloadQueue.PendingCount > 0)
+                    _status.Text = $"Queue restored · {_downloadQueue.PendingCount} waiting. Open Queue to resume.";
+                else if (_downloadQueue.Items.Count > 0)
+                    _status.Text = "Queue restored · Open Queue to retry stopped items.";
+                else if (_downloadQueue.IsPaused)
+                    _status.Text = "Queue paused.";
+            }
             if (!IsDisposed && !Disposing)
             {
                 _updateTimer.Start();
@@ -694,6 +717,7 @@ internal sealed class MainForm : Form
         object? sender,
         EventArgs e)
     {
+        PersistQueue();
         UpdateQueueButtonText();
 
         if (_downloadQueue.IsPaused &&
@@ -703,6 +727,24 @@ internal sealed class MainForm : Form
                 ? $"Queue paused · {_downloadQueue.PendingCount} waiting."
                 : "Queue paused.";
         }
+    }
+
+    private void PersistQueue()
+    {
+        var error = _queueStore.Save(_downloadQueue);
+        _queueSaved = error is null;
+        if (error is not null && _queueStorageError is null)
+        {
+            _logger.Write(error, "QUEUE");
+            // Do not enter a modal message loop inside a queue state transition.
+            BeginInvoke(new Action(() =>
+            {
+                if (!IsDisposed && !Disposing && !_exitRequested && !_queueSaved)
+                    MessageBox.Show(this, error, "Queue changes not saved",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }));
+        }
+        _queueStorageError = error;
     }
 
     private void OpenQueueWindow()
@@ -1194,10 +1236,12 @@ internal sealed class MainForm : Form
             return;
         }
 
-        if (_isBusy || _queueWorkerRunning || _downloadQueue.PendingCount > 0)
+        if (_isBusy || _queueWorkerRunning ||
+            (_downloadQueue.PendingCount > 0 && !_downloadQueue.IsPaused) ||
+            (!_queueSaved && _downloadQueue.Items.Count > 0))
         {
             MessageBox.Show(this,
-                "Finish or remove your queued downloads before updating Media M8.",
+                "Finish active downloads and pause any waiting queue before updating Media M8. Queue changes must be saved first.",
                 "Update unavailable", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -1223,8 +1267,8 @@ internal sealed class MainForm : Form
             _status.Text = "Update downloaded and verified.";
 
             var message = AppPaths.IsPortable
-                ? $"Media M8 {version} is ready. Close Media M8, apply the update and restart? Your tools, logs and settings will be kept."
-                : $"Media M8 {version} is ready. Close Media M8 and open the Windows installer? Follow the installer to complete the update.";
+                ? $"Media M8 {version} is ready. Close Media M8, apply the update and restart? Your tools, logs, settings and saved queue will be kept."
+                : $"Media M8 {version} is ready. Close Media M8 and open the Windows installer? Follow the installer to complete the update. Your saved queue will be kept.";
             if (MessageBox.Show(this, message, "Update ready",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
             {
@@ -1261,7 +1305,7 @@ internal sealed class MainForm : Form
 
         if (handedOff)
         {
-            // The update flow has its own explicit confirmation and requires an idle queue.
+            // The update flow has its own explicit confirmation and requires an idle worker and a saved, paused waiting queue.
             _exitRequested = true;
             Close();
         }
@@ -2879,7 +2923,7 @@ internal sealed class MainForm : Form
             }
 
             if (!_exitRequested &&
-                ExitConfirmation.GetMessage(_queueWorkerRunning, _downloadQueue.PendingCount) is { } warning)
+                ExitConfirmation.GetMessage(_queueWorkerRunning, _downloadQueue.PendingCount, _queueSaved) is { } warning)
             {
                 _exitPromptOpen = true;
                 DialogResult choice;

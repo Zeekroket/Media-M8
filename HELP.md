@@ -52,7 +52,7 @@ When several downloads run in the queue, the final status shows the results. **O
 
 Media M8 remembers your download folder, MP3 or Video selection and both quality choices when you close the application normally. If a saved folder is no longer available, Media M8 uses its default Downloads folder. Unrecognized saved quality choices use the normal defaults.
 
-The playlist option remains off at every launch. Links and queue contents are not saved. Portable and installed copies keep their own settings, including appearance.
+The playlist option remains off at every launch. The link field is not saved; waiting and stopped queue requests are saved locally. Portable and installed copies keep their own settings, including appearance.
 
 ## Display and keyboard
 
@@ -78,7 +78,7 @@ While it is running, paste another link and choose its settings. The button chan
 
 Media M8 downloads exactly one queue item at a time and automatically starts the next waiting item when the current one finishes.
 
-Open **Queue → Open Queue** to see the current session queue. The queue window shows each item as Pending, Downloading, Completed, With skips, Skipped, Failed or Stopped.
+Open **Queue → Open Queue** to see the queue. The queue window shows each item as Pending, Downloading, Completed, With skips, Skipped, Failed or Stopped.
 
 From the queue window you can:
 
@@ -91,7 +91,11 @@ From the queue window you can:
 
 Pause Queue does not pause the download that is already running. Retrying and reordering while paused do not resume the queue. The active download cannot be moved.
 
-The queue only exists for the current Media M8 session. If you close Media M8 while a download is active or items are waiting (including a paused queue), Media M8 asks for confirmation. Choose **No** to keep the application and queue running normally. Choose **Yes** to stop the active download, if any, discard waiting items and close Media M8. Already downloaded files are kept.
+Media M8 saves waiting and stopped requests, including their original settings and order, in `queue.json` in the active application data location. On restart, waiting downloads are paused until you choose **Resume Queue**. An interrupted active request is restored as Stopped and can be retried explicitly; no active download is automatically resumed. Completed, skipped and failed results remain session-only. The paused state is remembered.
+
+If you close Media M8 while a download is active or items are waiting (including a paused queue), Media M8 asks for confirmation. Choose **No** to keep the application and queue running normally. Choose **Yes** to stop the active download, if any, keep waiting requests and close Media M8. Already downloaded files are kept.
+
+If the saved queue is unreadable or another instance is using the same application data location, Media M8 warns you and leaves the existing saved queue untouched. Changes in that session cannot be saved. Close the other instance or back up the unreadable `queue.json` while Media M8 is closed before trying again. If saving fails during a session, the previous saved state may reappear when you reopen the application; review it before resuming.
 
 ## Stop a download
 
@@ -120,10 +124,10 @@ Some websites provide less information than others, so not every field will alwa
 
 When **Update available** appears, click it or use **Help → Check for Updates**. Choose **Download update** to fetch the matching package for your current distribution. Media M8 verifies the package against the SHA-256 digest published by GitHub before offering to continue.
 
-After the download, confirm the update or choose Cancel. Finish or remove queued downloads before updating.
+After the download, confirm the update or choose Cancel. Finish the active download and pause any waiting queue before updating. Queue changes must be saved before an update with outstanding requests.
 
 - **Installed:** Media M8 closes and opens the Windows installer. Complete the installation using its normal prompts.
-- **Portable:** Media M8 closes, replaces its executable and restarts. Existing tools, logs, settings and the portable marker are kept. If replacement fails, the updater reports the problem and attempts to restore the original executable.
+- **Portable:** Media M8 closes, replaces its executable and restarts. Existing tools, logs, settings, saved queue and the portable marker are kept. If replacement fails, the updater reports the problem and attempts to restore the original executable.
 
 Both update modes wait for Media M8 to close before applying the verified package. Cancelling the installer lets you reopen the existing application. The update helper removes its temporary files when safe; a helper executable that is still in use is cleaned on a later start. Abandoned marked update workspaces are cleaned after one day. Recovery backups and unrelated files are preserved.
 

@@ -258,7 +258,8 @@ internal sealed class QueueWindow : Form
                 };
 
                 row.SubItems.Add(
-                    queueItem.State is DownloadQueueState.Skipped or DownloadQueueState.CompletedWithSkips
+                    (queueItem.State is DownloadQueueState.Skipped or DownloadQueueState.CompletedWithSkips or DownloadQueueState.Stopped) &&
+                    !string.IsNullOrWhiteSpace(queueItem.StatusDetail)
                         ? $"{queueItem.StatusDetail} · {queueItem.Request.DisplayName}"
                         : queueItem.Request.DisplayName);
 

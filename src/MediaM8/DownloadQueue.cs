@@ -186,6 +186,30 @@ internal sealed class DownloadQueueModel
         NotifyChanged();
     }
 
+    internal QueueSnapshot CreateSnapshot() =>
+        new(1, IsPaused, _items
+            .Where(item => item.State is DownloadQueueState.Pending or DownloadQueueState.Downloading or DownloadQueueState.Stopped)
+            .Select(item => new QueueSnapshotItem(item.Request, item.State, item.StatusDetail))
+            .ToArray());
+
+    internal void Restore(QueueSnapshot snapshot)
+    {
+        _items.Clear();
+        _nextId = 1;
+        foreach (var saved in snapshot.Items)
+        {
+            var interrupted = saved.State == DownloadQueueState.Downloading;
+            _items.Add(new DownloadQueueItem(_nextId++, saved.Request)
+            {
+                State = interrupted ? DownloadQueueState.Stopped : saved.State,
+                StatusDetail = interrupted ? "Interrupted in previous session" : saved.StatusDetail
+            });
+        }
+
+        // Never start restored waiting items without an explicit Resume Queue.
+        IsPaused = snapshot.IsPaused || PendingCount > 0;
+    }
+
     public void NotifyChanged()
     {
         Changed?.Invoke(this, EventArgs.Empty);
