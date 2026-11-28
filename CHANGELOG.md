@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Persist waiting and stopped download requests locally across restarts and updates; restore waiting work paused and interrupted work as Stopped.
+
 ### Fixed
 
 - Show the portable update completion dialog once, owned by the restarted main window after it becomes visible.

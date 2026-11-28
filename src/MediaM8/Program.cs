@@ -55,7 +55,8 @@ internal static class Program
 
         logger.Write("Entering WinForms message loop.");
         var showUpdateComplete = PortableUpdateNotification.ShouldShow(commandLineArgs, AppPaths.IsPortable);
-        Application.Run(new MainForm(logger, showUpdateComplete));
+        using var queueStore = new QueueStore(AppPaths.QueuePath);
+        Application.Run(new MainForm(logger, queueStore, showUpdateComplete));
         logger.Write("Media M8 session ended.");
     }
 }

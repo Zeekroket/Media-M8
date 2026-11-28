@@ -32,7 +32,7 @@ Media M8 currently includes:
 - Selectable MP3 and video quality
 - Built-in presets for common MP3 and video choices
 - Playlist preparation and sequential playlist downloading
-- Session-only single-worker download queue
+- Persistent single-worker download queue; waiting and stopped items are retained locally and restored without starting downloads automatically
 - Queue window with Pending / Downloading / Completed / With skips / Skipped / Failed / Stopped states
 - Remove pending, clear finished, retry failed/stopped items and reorder pending downloads
 - Pause Queue / Resume Queue without interrupting the current download

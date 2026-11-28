@@ -301,7 +301,7 @@ var tests = new (string Name, Action Run)[]
         queue.Enqueue(Request("waiting"));
         queue.SetPaused(true);
         var warning = ExitConfirmation.GetMessage(false, queue.PendingCount) ?? throw new Exception("Missing warning.");
-        Equal(true, warning.Contains("The waiting download will be lost.", StringComparison.Ordinal));
+        Equal(true, warning.Contains("The waiting download will be kept and restored paused.", StringComparison.Ordinal));
         Equal(false, warning.Contains("active download", StringComparison.Ordinal));
         Equal(1, queue.PendingCount);
         Equal(true, queue.IsPaused);
@@ -310,8 +310,164 @@ var tests = new (string Name, Action Run)[]
     {
         var warning = ExitConfirmation.GetMessage(true, 3) ?? throw new Exception("Missing warning.");
         Equal(true, warning.Contains("active download or playlist preparation will be stopped", StringComparison.Ordinal));
-        Equal(true, warning.Contains("All 3 waiting downloads will be lost.", StringComparison.Ordinal));
+        Equal(true, warning.Contains("All 3 waiting downloads will be kept and restored paused.", StringComparison.Ordinal));
     }),
+    ("Exit: unsaved queue warns about possible loss and stale data", () =>
+    {
+        var warning = ExitConfirmation.GetMessage(false, 2, false) ?? throw new Exception("Missing warning.");
+        Equal(true, warning.Contains("may be lost", StringComparison.Ordinal));
+        Equal(true, warning.Contains("previous saved queue may reappear", StringComparison.Ordinal));
+        Equal(true, ExitConfirmation.GetMessage(false, 0, false) is not null);
+    }),
+    ("Persistent queue: order, request settings and explicit resume", () => WithQueueFile(path =>
+    {
+        var queue = new DownloadQueueModel();
+        var a = queue.Enqueue(Request("a"));
+        var b = queue.Enqueue(Request("b") with { DownloadPlaylist = true, OpenFolderWhenFinished = true, DownloadAsMp3 = false, VideoQuality = "1080p" });
+        queue.MovePending(b.Id, -1);
+        using (var store = new QueueStore(path))
+        {
+            var empty = new DownloadQueueModel();
+            Equal<string?>(null, store.LoadInto(empty));
+            Equal<string?>(null, store.Save(queue));
+        }
+        using var reopened = new QueueStore(path);
+        var restored = new DownloadQueueModel();
+        Equal<string?>(null, reopened.LoadInto(restored));
+        Equal(true, restored.IsPaused);
+        Equal(2, restored.PendingCount);
+        Equal(b.Request, restored.Items[0].Request);
+        Equal(a.Request, restored.Items[1].Request);
+        restored.SetPaused(false);
+        Equal(b.Request, restored.GetNextPending()!.Request);
+    })),
+    ("Persistent queue: interrupted becomes stopped, finished excluded", () => WithQueueFile(path =>
+    {
+        var queue = new DownloadQueueModel();
+        var active = queue.Enqueue(Request("active"));
+        var done = queue.Enqueue(Request("done"));
+        var failed = queue.Enqueue(Request("failed"));
+        var waiting = queue.Enqueue(Request("waiting"));
+        queue.SetState(active, DownloadQueueState.Downloading);
+        queue.SetState(done, DownloadQueueState.Completed);
+        queue.SetState(failed, DownloadQueueState.Failed);
+        using (var store = new QueueStore(path))
+        {
+            Equal<string?>(null, store.LoadInto(new DownloadQueueModel()));
+            Equal<string?>(null, store.Save(queue));
+        }
+        using var reopened = new QueueStore(path);
+        var restored = new DownloadQueueModel();
+        Equal<string?>(null, reopened.LoadInto(restored));
+        Equal(2, restored.Items.Count);
+        Equal(DownloadQueueState.Stopped, restored.Items[0].State);
+        Equal("Interrupted in previous session", restored.Items[0].StatusDetail);
+        Equal(waiting.Request, restored.GetNextPending()!.Request);
+        Equal(true, restored.IsPaused);
+        Equal(active.Request, restored.Retry(restored.Items[0].Id)!.Request);
+    })),
+    ("Persistent queue: paused empty, stopped retry and removal persist", () => WithQueueFile(path =>
+    {
+        var queue = new DownloadQueueModel();
+        using (var store = new QueueStore(path))
+        {
+            Equal<string?>(null, store.LoadInto(queue));
+            queue.SetPaused(true);
+            var stopped = queue.Enqueue(Request("stopped"));
+            queue.SetState(stopped, DownloadQueueState.Stopped, "Stopped by user");
+            Equal<string?>(null, store.Save(queue));
+        }
+        using (var store = new QueueStore(path))
+        {
+            var restored = new DownloadQueueModel();
+            Equal<string?>(null, store.LoadInto(restored));
+            Equal(true, restored.IsPaused);
+            Equal(0, restored.PendingCount);
+            Equal("Stopped by user", restored.Items[0].StatusDetail);
+            var retry = restored.Retry(restored.Items[0].Id)!;
+            Equal(true, restored.RemovePending(retry.Id));
+            Equal(1, restored.ClearFinished());
+            Equal<string?>(null, store.Save(restored));
+        }
+        using var final = new QueueStore(path);
+        var empty = new DownloadQueueModel();
+        Equal<string?>(null, final.LoadInto(empty));
+        Equal(0, empty.Items.Count);
+        Equal(true, empty.IsPaused);
+    })),
+    ("Persistent queue: missing file starts empty and unpaused", () => WithQueueFile(path =>
+    {
+        using var store = new QueueStore(path);
+        var queue = new DownloadQueueModel();
+        Equal<string?>(null, store.LoadInto(queue));
+        Equal(0, queue.Items.Count);
+        Equal(false, queue.IsPaused);
+    })),
+    ("Persistent queue: malformed or unsupported snapshot is not overwritten", () => WithQueueFile(path =>
+    {
+        foreach (var invalid in new[] { "{broken", "null", """{"Version":2,"IsPaused":false,"Items":[]}""", """{"Version":1,"Items":[]}""", """{"Version":1,"IsPaused":false,"Items":[null]}""", """{"Version":1,"IsPaused":false,"Items":[{"Request":{},"State":0,"StatusDetail":null}]}""" })
+        {
+            File.WriteAllText(path, invalid);
+            using var store = new QueueStore(path);
+            var queue = new DownloadQueueModel();
+            Equal(true, store.LoadInto(queue) is not null);
+            Equal(0, queue.Items.Count);
+            queue.Enqueue(Request("new"));
+            Equal(true, store.Save(queue) is not null);
+            Equal(invalid, File.ReadAllText(path));
+        }
+    })),
+    ("Persistent queue: second writer cannot load or overwrite", () => WithQueueFile(path =>
+    {
+        using var first = new QueueStore(path);
+        var queue = new DownloadQueueModel();
+        Equal<string?>(null, first.LoadInto(queue));
+        queue.Enqueue(Request("first"));
+        Equal<string?>(null, first.Save(queue));
+        var before = File.ReadAllText(path);
+        using var second = new QueueStore(path);
+        var other = new DownloadQueueModel();
+        Equal(true, second.LoadInto(other) is not null);
+        Equal(0, other.Items.Count);
+        other.Enqueue(Request("second"));
+        Equal(true, second.Save(other) is not null);
+        Equal(before, File.ReadAllText(path));
+    })),
+    ("Persistent queue: failed replacement keeps previous snapshot", () => WithQueueFile(path =>
+    {
+        using var store = new QueueStore(path);
+        var queue = new DownloadQueueModel();
+        Equal<string?>(null, store.LoadInto(queue));
+        queue.Enqueue(Request("first"));
+        Equal<string?>(null, store.Save(queue));
+        var before = File.ReadAllText(path);
+        // Windows denies replacement when the destination is opened without delete sharing.
+        if (OperatingSystem.IsWindows())
+        {
+            using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            queue.Enqueue(Request("second"));
+            Equal(true, store.Save(queue) is not null);
+            Equal(before, File.ReadAllText(path));
+            Equal(0, Directory.GetFiles(Path.GetDirectoryName(path)!, "queue-*.tmp").Length);
+        }
+    })),
+    ("Persistent queue: independent data locations", () => WithQueueFile(path =>
+    {
+        var otherPath = Path.Combine(Path.GetDirectoryName(path)!, "portable", "queue.json");
+        using var installed = new QueueStore(path);
+        using var portable = new QueueStore(otherPath);
+        var a = new DownloadQueueModel();
+        var b = new DownloadQueueModel();
+        Equal<string?>(null, installed.LoadInto(a));
+        a.Enqueue(Request("installed"));
+        Equal<string?>(null, installed.Save(a));
+        Equal<string?>(null, portable.LoadInto(b));
+        Equal(0, b.Items.Count);
+        b.Enqueue(Request("portable"));
+        Equal<string?>(null, portable.Save(b));
+        Equal(false, File.ReadAllText(path).Contains("portable", StringComparison.Ordinal));
+        Equal(false, File.ReadAllText(otherPath).Contains("installed", StringComparison.Ordinal));
+    })),
     ("Destination: create new folder, verify write access and preserve existing files", () =>
     {
         WithSettings((_, path) =>
@@ -603,6 +759,14 @@ static ProcessStartInfo PlaylistFixture(params string[] arguments)
 
 static DownloadRequest Request(string id) =>
     new("https://example.invalid/" + id, id, "fixture-folder", false, true, false, true, "Best (VBR 0)", "Best");
+
+static void WithQueueFile(Action<string> test)
+{
+    var directory = Path.Combine(Path.GetTempPath(), "MediaM8-regression-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try { test(Path.Combine(directory, "queue.json")); }
+    finally { Directory.Delete(directory, recursive: true); }
+}
 
 static void WithSettings(Action<SettingsStore, string> test)
 {

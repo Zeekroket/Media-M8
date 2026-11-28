@@ -22,6 +22,9 @@ internal static class AppPaths
     public static string LogsDirectory =>
         Path.Combine(DataDirectory, "logs");
 
+    public static string QueuePath =>
+        Path.Combine(DataDirectory, "queue.json");
+
     public static string SettingsPath =>
         Path.Combine(DataDirectory, "settings.json");
 }
