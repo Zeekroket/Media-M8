@@ -88,6 +88,114 @@ var tests = new (string Name, Action Run)[]
         q.SetState(a, DownloadQueueState.Completed);
         Equal<DownloadQueueItem?>(null, q.Retry(a.Id));
     }),
+    ("Queue duplicate: pending and downloading, not terminal states", () =>
+    {
+        var q = new DownloadQueueModel();
+        var request = Request("same");
+        var item = q.TryEnqueue(request)!;
+        Equal(item, q.FindDuplicate(request));
+        q.SetState(item, DownloadQueueState.Downloading);
+        Equal(item, q.FindDuplicate(request));
+        foreach (var terminal in new[] { DownloadQueueState.Completed, DownloadQueueState.CompletedWithSkips,
+                     DownloadQueueState.Skipped, DownloadQueueState.Failed, DownloadQueueState.Stopped })
+        {
+            q.SetState(item, terminal);
+            Equal<DownloadQueueItem?>(null, q.FindDuplicate(request));
+        }
+    }),
+    ("Queue duplicate: decline is non-destructive and approval adds one item", () =>
+    {
+        var q = new DownloadQueueModel();
+        var request = Request("same");
+        var existing = q.TryEnqueue(request)!;
+        var changed = 0;
+        var prompts = 0;
+        q.Changed += (_, _) => changed++;
+        Equal<DownloadQueueItem?>(null, q.TryEnqueue(request));
+        Equal<DownloadQueueItem?>(null, q.TryEnqueue(request, match =>
+        {
+            Equal(existing, match);
+            prompts++;
+            return false;
+        }));
+        Equal(0, changed);
+        Equal(1, q.Items.Count);
+        Equal(true, q.TryEnqueue(request, match =>
+        {
+            Equal(existing, match);
+            prompts++;
+            return true;
+        }) is not null);
+        Equal(2, q.Items.Count);
+        Equal(1, changed);
+        Equal(2, prompts);
+    }),
+    ("Queue duplicate: compare actual download settings", () =>
+    {
+        var q = new DownloadQueueModel();
+        var request = Request("same");
+        var existing = q.TryEnqueue(request)!;
+        Equal(existing, q.FindDuplicate(request with { DisplayName = "New title", OpenFolderWhenFinished = false,
+            VideoQuality = "720p" }));
+        foreach (var different in new[] {
+            request with { Url = request.Url + "?v=1" },
+            request with { Url = request.Url.ToUpperInvariant() },
+            request with { Folder = "different-folder" },
+            request with { DownloadPlaylist = true },
+            request with { SkipPreviouslyDownloaded = false },
+            request with { DownloadAsMp3 = false },
+            request with { AudioQuality = "128 kbps" } })
+            Equal<DownloadQueueItem?>(null, q.FindDuplicate(different));
+        var video = request with { DownloadAsMp3 = false, VideoQuality = "720p" };
+        var v = q.TryEnqueue(video)!;
+        Equal(v, q.FindDuplicate(video with { AudioQuality = "320 kbps" }));
+        Equal<DownloadQueueItem?>(null, q.FindDuplicate(video with { VideoQuality = "480p" }));
+    }),
+    ("Queue duplicate: conservative URL and normalized destination comparison", () =>
+    {
+        var q = new DownloadQueueModel();
+        var folder = Path.Combine(Path.GetTempPath(), "MediaM8-fixture");
+        var request = Request("same") with { Folder = folder };
+        var item = q.TryEnqueue(request)!;
+        Equal(item, q.FindDuplicate(request with { Url = " " + request.Url + " ",
+            Folder = Path.Combine(folder, ".") + Path.DirectorySeparatorChar }));
+        if (OperatingSystem.IsWindows())
+            Equal(item, q.FindDuplicate(request with { Folder = folder.ToUpperInvariant() }));
+        Equal<DownloadQueueItem?>(null, q.FindDuplicate(request with { Url = request.Url + "#fragment" }));
+    }),
+    ("Queue duplicate: retry uses the same explicit confirmation", () =>
+    {
+        var q = new DownloadQueueModel();
+        var request = Request("same");
+        var failed = q.TryEnqueue(request)!;
+        q.SetState(failed, DownloadQueueState.Failed);
+        var pending = q.Retry(failed.Id)!;
+        Equal<DownloadQueueItem?>(null, q.Retry(failed.Id));
+        Equal<DownloadQueueItem?>(null, q.Retry(failed.Id, match => false));
+        Equal(2, q.Items.Count);
+        Equal(true, q.Retry(failed.Id, match => match == pending) is not null);
+        Equal(3, q.Items.Count);
+        Equal(DownloadQueueState.Failed, failed.State);
+    }),
+    ("Queue duplicate: restored pending request is detected", () => WithQueueFile(path =>
+    {
+        var request = Request("restored");
+        using (var store = new QueueStore(path))
+        {
+            var queue = new DownloadQueueModel();
+            Equal<string?>(null, store.LoadInto(queue));
+            queue.TryEnqueue(request);
+            Equal<string?>(null, store.Save(queue));
+        }
+        using var reopened = new QueueStore(path);
+        var restored = new DownloadQueueModel();
+        Equal<string?>(null, reopened.LoadInto(restored));
+        Equal(true, restored.IsPaused);
+        Equal<DownloadQueueItem?>(null, restored.TryEnqueue(request));
+        Equal(1, restored.PendingCount);
+        Equal(true, restored.TryEnqueue(request, _ => true) is not null);
+        Equal(2, restored.PendingCount);
+    })),
     ("Queue: remove, clear and pause", () =>
     {
         var q = new DownloadQueueModel();

@@ -56,6 +56,47 @@ internal sealed class DownloadQueueModel
     public int PendingCount =>
         _items.Count(item => item.State == DownloadQueueState.Pending);
 
+    public DownloadQueueItem? FindDuplicate(DownloadRequest request) =>
+        _items.FirstOrDefault(item =>
+            (item.State is DownloadQueueState.Pending or DownloadQueueState.Downloading) &&
+            IsEquivalent(item.Request, request));
+
+    private static bool IsEquivalent(DownloadRequest left, DownloadRequest right) =>
+        string.Equals(left.Url.Trim(), right.Url.Trim(), StringComparison.Ordinal) &&
+        SameFolder(left.Folder, right.Folder) &&
+        left.DownloadPlaylist == right.DownloadPlaylist &&
+        left.SkipPreviouslyDownloaded == right.SkipPreviouslyDownloaded &&
+        left.DownloadAsMp3 == right.DownloadAsMp3 &&
+        string.Equals(left.DownloadAsMp3 ? left.AudioQuality : left.VideoQuality,
+            right.DownloadAsMp3 ? right.AudioQuality : right.VideoQuality, StringComparison.Ordinal);
+
+    private static bool SameFolder(string left, string right)
+    {
+        if (string.Equals(left, right, StringComparison.Ordinal))
+            return true;
+        try
+        {
+            return string.Equals(
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+        {
+            return false;
+        }
+    }
+
+    public DownloadQueueItem? TryEnqueue(DownloadRequest request,
+        Func<DownloadQueueItem, bool>? confirmDuplicate = null)
+    {
+        if (FindDuplicate(request) is { } duplicate &&
+            confirmDuplicate?.Invoke(duplicate) != true)
+            return null;
+
+        return Enqueue(request);
+    }
+
     public DownloadQueueItem Enqueue(DownloadRequest request)
     {
         var item = new DownloadQueueItem(
@@ -100,14 +141,15 @@ internal sealed class DownloadQueueModel
         return true;
     }
 
-    public DownloadQueueItem? Retry(int id)
+    public DownloadQueueItem? Retry(int id,
+        Func<DownloadQueueItem, bool>? confirmDuplicate = null)
     {
         var item = _items.FirstOrDefault(
             candidate => candidate.Id == id &&
                 (candidate.State == DownloadQueueState.Failed ||
                  candidate.State == DownloadQueueState.Stopped));
 
-        return item is null ? null : Enqueue(item.Request);
+        return item is null ? null : TryEnqueue(item.Request, confirmDuplicate);
     }
 
     public bool CanMovePending(int id, int direction)

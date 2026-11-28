@@ -1792,14 +1792,19 @@ internal sealed class MainForm : Form
             _cmbAudioQuality.SelectedItem?.ToString() ?? "Best (VBR 0)",
             _cmbVideoQuality.SelectedItem?.ToString() ?? "480p");
 
+        var queueItem = _downloadQueue.TryEnqueue(request,
+            duplicate => QueueDuplicateDialog.Confirm(this, duplicate));
+        if (queueItem is null)
+        {
+            return;
+        }
+
         var wasRunning = _queueWorkerRunning;
 
         if (!wasRunning)
         {
             _txtLog.Clear();
         }
-
-        var queueItem = _downloadQueue.Enqueue(request);
 
         AddUiLog(
             $"Queued #{queueItem.Id}: {request.DisplayName}");

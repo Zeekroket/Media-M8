@@ -76,6 +76,8 @@ Start the first download normally with **DOWNLOAD**.
 
 While it is running, paste another link and choose its settings. The button changes to **ADD TO QUEUE**. Each queued item keeps the settings that were selected when it was added.
 
+If an equivalent request is already waiting or downloading, Media M8 asks before adding another copy (including when you use Retry). Choose **No** to leave the queue unchanged, or **Yes** to add it anyway. The comparison uses the pasted URL, destination, selected format and relevant quality, playlist and archive options. Different titles, the inactive quality selection and the open-folder option do not distinguish otherwise equivalent downloads. URL aliases are not resolved; this check is independent of the download archive.
+
 Media M8 downloads exactly one queue item at a time and automatically starts the next waiting item when the current one finishes.
 
 Open **Queue → Open Queue** to see the queue. The queue window shows each item as Pending, Downloading, Completed, With skips, Skipped, Failed or Stopped.
