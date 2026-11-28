@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0]
+
 ### Added
 
 - Non-intrusive clipboard link hint on main-window activation; explicit Paste remains required.
@@ -17,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Follow the selected Appearance for application-owned warnings, errors, information and confirmation dialogs.
+- Handle nullable queue owner-draw references without compiler warnings.
 - Show the portable update completion dialog once, owned by the restarted main window after it becomes visible.
 
 ## [0.3.0]
@@ -102,7 +105,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Runtime dependencies are resolved from Media M8's local `tools` directory only.
 - The original PowerShell implementation is no longer part of the application runtime.
 
-[Unreleased]: https://github.com/Zeekroket/Media-M8/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Zeekroket/Media-M8/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Zeekroket/Media-M8/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Zeekroket/Media-M8/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Zeekroket/Media-M8/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Zeekroket/Media-M8/releases/tag/v0.1.0
