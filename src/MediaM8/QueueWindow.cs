@@ -360,7 +360,16 @@ internal sealed class QueueWindow : Form
         object? sender,
         DrawListViewSubItemEventArgs e)
     {
-        var selected = e.Item.Selected;
+        // Owner-draw callbacks may have no item or subitem during a refresh.
+        var item = e.Item;
+        var subItem = e.SubItem;
+        if (item is null || subItem is null)
+        {
+            e.DrawDefault = true;
+            return;
+        }
+
+        var selected = item.Selected;
 
         using var background = new SolidBrush(
             selected
@@ -371,7 +380,7 @@ internal sealed class QueueWindow : Form
             background,
             e.Bounds);
 
-        if (e.Item.Focused && _items.Focused)
+        if (item.Focused && _items.Focused)
         {
             ControlPaint.DrawFocusRectangle(
                 e.Graphics, e.Bounds,
@@ -381,7 +390,7 @@ internal sealed class QueueWindow : Form
 
         TextRenderer.DrawText(
             e.Graphics,
-            e.SubItem.Text,
+            subItem.Text,
             Font,
             e.Bounds,
             selected
