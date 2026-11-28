@@ -30,7 +30,7 @@ Media M8 currently includes:
 - Thumbnail preview for single media items when available
 - MP3 and MKV video output modes
 - Selectable MP3 and video quality
-- Built-in presets for common MP3 and video choices
+- Built-in presets for common MP3 and video choices, plus named custom presets
 - Playlist preparation and sequential playlist downloading
 - Persistent single-worker download queue; waiting and stopped items are retained locally and restored without starting downloads automatically
 - Queue window with Pending / Downloading / Completed / With skips / Skipped / Failed / Stopped states

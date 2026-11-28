@@ -427,6 +427,98 @@ var tests = new (string Name, Action Run)[]
         Equal(true, warning.Contains("previous saved queue may reappear", StringComparison.Ordinal));
         Equal(true, ExitConfirmation.GetMessage(false, 0, false) is not null);
     }),
+    ("Presets: supported format and quality combinations persist", () => WithQueueFile(path =>
+    {
+        var store = new DownloadPresetStore(path);
+        Equal<string?>(null, store.Read(out var empty));
+        Equal(0, empty.Length);
+        var expected = new List<DownloadPreset>();
+        foreach (var mp3 in new[] { true, false })
+        foreach (var quality in mp3 ? DownloadPresetStore.AudioQualities : DownloadPresetStore.VideoQualities)
+        {
+            var name = $"{mp3}-{quality}";
+            Equal<string?>(null, store.Add(name, mp3, quality));
+            expected.Add(new(name, mp3, quality));
+        }
+        Equal<string?>(null, new DownloadPresetStore(path).Read(out var saved));
+        Equal(expected.Count, saved.Length);
+        for (var i = 0; i < saved.Length; i++) Equal(expected[i], saved[i]);
+    })),
+    ("Presets: name validation and duplicates do not overwrite", () => WithQueueFile(path =>
+    {
+        var store = new DownloadPresetStore(path);
+        Equal<string?>(null, store.Add("  Music  ", true, "320 kbps"));
+        var original = File.ReadAllText(path);
+        foreach (var name in new[] { "", "   ", "music", "MUSIC", "a\nb", new string('x', 81) })
+            Equal(true, store.Add(name, false, "720p") is not null);
+        Equal(original, File.ReadAllText(path));
+        Equal<string?>(null, store.Read(out var records));
+        Equal(new DownloadPreset("Music", true, "320 kbps"), records[0]);
+    })),
+    ("Presets: reject unsupported quality without changing data", () => WithQueueFile(path =>
+    {
+        var store = new DownloadPresetStore(path);
+        Equal<string?>(null, store.Add("Audio", true, "128 kbps"));
+        var original = File.ReadAllText(path);
+        Equal(true, store.Add("Wrong audio", true, "1080p") is not null);
+        Equal(true, store.Add("Wrong video", false, "320 kbps") is not null);
+        Equal(true, store.Add("Wrong value", false, "--custom") is not null);
+        Equal(original, File.ReadAllText(path));
+    })),
+    ("Presets: remove selected preset only and persist removal", () => WithQueueFile(path =>
+    {
+        var store = new DownloadPresetStore(path);
+        Equal<string?>(null, store.Add("First", true, "192 kbps"));
+        Equal<string?>(null, store.Add("Second", false, "480p"));
+        Equal(true, store.Remove(new("First", true, "320 kbps")) is not null);
+        Equal<string?>(null, store.Remove(new("First", true, "192 kbps")));
+        Equal<string?>(null, new DownloadPresetStore(path).Read(out var saved));
+        Equal(1, saved.Length);
+        Equal(new DownloadPreset("Second", false, "480p"), saved[0]);
+    })),
+    ("Presets: malformed and unsupported snapshots remain untouched", () => WithQueueFile(path =>
+    {
+        var store = new DownloadPresetStore(path);
+        foreach (var invalid in new[] { "{broken", "null", """{"Version":2,"Presets":[]}""",
+            """{"Version":1,"Presets":[null]}""",
+            """{"Version":1,"Presets":[{"Name":"Broken","Quality":"Best"}]}""",
+            """{"Version":1,"Presets":[{"Name":"Broken","DownloadAsMp3":true,"Quality":"1080p"}]}""",
+            """{"Version":1,"Presets":[{"Name":"A","DownloadAsMp3":true,"Quality":"320 kbps"},{"Name":"a","DownloadAsMp3":false,"Quality":"480p"}]}""" })
+        {
+            File.WriteAllText(path, invalid);
+            Equal(true, store.Read(out var saved) is not null);
+            Equal(0, saved.Length);
+            Equal(true, store.Add("New", true, "320 kbps") is not null);
+            Equal(true, store.Remove(new("Broken", true, "1080p")) is not null);
+            Equal(invalid, File.ReadAllText(path));
+        }
+    })),
+    ("Presets: failed replacement preserves previous data", () => WithQueueFile(path =>
+    {
+        var store = new DownloadPresetStore(path);
+        Equal<string?>(null, store.Add("First", true, "320 kbps"));
+        var original = File.ReadAllText(path);
+        if (OperatingSystem.IsWindows())
+        {
+            using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Equal(true, store.Add("Second", false, "720p") is not null);
+            Equal(true, store.Remove(new("First", true, "320 kbps")) is not null);
+            Equal(original, File.ReadAllText(path));
+            Equal(0, Directory.GetFiles(Path.GetDirectoryName(path)!, "presets-*.tmp").Length);
+        }
+    })),
+    ("Presets: independent data locations", () => WithQueueFile(path =>
+    {
+        var a = new DownloadPresetStore(path);
+        var b = new DownloadPresetStore(Path.Combine(Path.GetDirectoryName(path)!, "portable", "presets.json"));
+        Equal<string?>(null, a.Add("Installed", true, "256 kbps"));
+        Equal<string?>(null, b.Read(out var other));
+        Equal(0, other.Length);
+        Equal<string?>(null, b.Add("Portable", false, "720p"));
+        Equal<string?>(null, a.Read(out var saved));
+        Equal(1, saved.Length);
+        Equal("Installed", saved[0].Name);
+    })),
     ("History: missing data and terminal outcomes persist with request settings", () => WithQueueFile(path =>
     {
         var store = new DownloadHistoryStore(path);
