@@ -84,7 +84,7 @@ Open **Queue → Open Queue** to see the queue. The queue window shows each item
 
 From the queue window you can:
 
-- retry a selected Failed or Stopped item with **Retry**; a new Pending item is added at the end using the original settings, while the original attempt stays in the history;
+- retry a selected Failed or Stopped item with **Retry**; a new Pending item is added at the end using the original settings, while the original attempt stays in the queue results;
 - move a selected Pending item earlier or later using **Move up** or **Move down**;
 - remove a selected Pending item;
 - clear Completed, Failed and Stopped items;
@@ -93,11 +93,19 @@ From the queue window you can:
 
 Pause Queue does not pause the download that is already running. Retrying and reordering while paused do not resume the queue. The active download cannot be moved.
 
-Media M8 saves waiting and stopped requests, including their original settings and order, in `queue.json` in the active application data location. On restart, waiting downloads are paused until you choose **Resume Queue**. An interrupted active request is restored as Stopped and can be retried explicitly; no active download is automatically resumed. Completed, skipped and failed results remain session-only. The paused state is remembered.
+Media M8 saves waiting and stopped requests, including their original settings and order, in `queue.json` in the active application data location. On restart, waiting downloads are paused until you choose **Resume Queue**. An interrupted active request is restored as Stopped and can be retried explicitly; no active download is automatically resumed. Completed, skipped and failed rows are not restored into the queue; recorded outcomes are available separately in Download History. The paused state is remembered.
 
 If you close Media M8 while a download is active or items are waiting (including a paused queue), Media M8 asks for confirmation. Choose **No** to keep the application and queue running normally. Choose **Yes** to stop the active download, if any, keep waiting requests and close Media M8. Already downloaded files are kept.
 
 If the saved queue is unreadable or another instance is using the same application data location, Media M8 warns you and leaves the existing saved queue untouched. Changes in that session cannot be saved. Close the other instance or back up the unreadable `queue.json` while Media M8 is closed before trying again. If saving fails during a session, the previous saved state may reappear when you reopen the application; review it before resuming.
+
+## Download History
+
+Open **Queue → Download History** to see recorded download outcomes, newest first. Select an entry to see its date, title, link, original download settings, destination and result details. Completed, With skips, Skipped, Failed and Stopped outcomes are recorded when the worker reports the result; each retry is a separate attempt. Pending requests and abrupt process termination without a reported result do not create history entries.
+
+**Open folder** opens the recorded destination only if it is available; history does not verify that a media file still exists. **Clear history** requires confirmation and clears only the history records, not downloaded files, the queue or `downloaded.txt`. **Refresh** reloads the local records.
+
+History is stored locally in `history.json` in the active application data location. It includes the original links and paths, so treat the file as private. Installed and portable copies have separate history. Unreadable history is preserved; if needed, close Media M8, move the file to a backup location and restart. A history storage failure does not change the download outcome, but the failed history write may be missing from the record. Older logs are not imported.
 
 ## Stop a download
 
