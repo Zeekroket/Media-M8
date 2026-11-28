@@ -17,6 +17,8 @@ internal sealed class MainForm : Form
     private readonly SessionLogger _logger;
     private readonly DownloadQueueModel _downloadQueue = new();
     private readonly QueueStore _queueStore;
+    private readonly DownloadHistoryStore _historyStore = new(AppPaths.HistoryPath);
+    private bool _historyWarningShown;
     private bool _queueSaved = true;
     private string? _queueStorageError;
 
@@ -73,6 +75,7 @@ internal sealed class MainForm : Form
     private CancellationTokenSource? _itemCancellation;
     private CancellationTokenSource? _previewCancellation;
     private QueueWindow? _queueWindow;
+    private DownloadHistoryWindow? _historyWindow;
     private DownloadQueueItem? _activeQueueItem;
     private bool _queueWorkerRunning;
     private bool _exitRequested;
@@ -645,6 +648,8 @@ internal sealed class MainForm : Form
             null,
             (_, _) => OpenQueueWindow());
         queueMenu.DropDownItems.Add(openQueueItem);
+        queueMenu.DropDownItems.Add(new ToolStripMenuItem("Download History", null,
+            (_, _) => OpenHistoryWindow()));
 
         var helpMenu = new ToolStripMenuItem("&Help");
 
@@ -745,6 +750,48 @@ internal sealed class MainForm : Form
             }));
         }
         _queueStorageError = error;
+    }
+
+    private void OpenHistoryWindow()
+    {
+        if (_historyWindow is { IsDisposed: false } existing)
+        {
+            if (existing.WindowState == FormWindowState.Minimized)
+                existing.WindowState = FormWindowState.Normal;
+            existing.RefreshHistory();
+            existing.Activate();
+            return;
+        }
+
+        var window = new DownloadHistoryWindow(_historyStore);
+        _historyWindow = window;
+        window.FormClosed += (_, _) => _historyWindow = null;
+        window.Show(this);
+    }
+
+    private void RecordHistory(DownloadQueueItem item)
+    {
+        var error = _historyStore.Record(new DownloadHistoryEntry(
+            DateTimeOffset.UtcNow, item.Request, item.State, item.StatusDetail));
+        if (error is not null)
+        {
+            AddUiLog("Download history was not saved: " + error);
+            if (!_historyWarningShown && !_exitRequested)
+            {
+                _historyWarningShown = true;
+                BeginInvoke(new Action(() =>
+                {
+                    if (!IsDisposed && !Disposing && !_exitRequested)
+                        MessageBox.Show(this, "The download outcome was not saved to history.\n\n" + error,
+                            "Download history", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }));
+            }
+        }
+        else
+            _historyWarningShown = false;
+
+        if (_historyWindow is { IsDisposed: false } window)
+            window.RefreshHistory();
     }
 
     private void OpenQueueWindow()
@@ -1247,6 +1294,7 @@ internal sealed class MainForm : Form
         }
 
         _queueWindow?.Close();
+        _historyWindow?.Close();
         var previousStatus = _status.Text;
         _applicationUpdateInProgress = true;
         SetUiBusy(true);
@@ -1896,6 +1944,7 @@ internal sealed class MainForm : Form
                 var state = outcome.State;
 
                 _downloadQueue.SetState(queueItem, state, outcome.Detail);
+                RecordHistory(queueItem);
 
                 switch (state)
                 {
@@ -2978,6 +3027,7 @@ internal sealed class MainForm : Form
 
         ThemeManager.ThemeChanged -= ThemeManager_ThemeChanged;
         _downloadQueue.Changed -= DownloadQueue_Changed;
+        _historyWindow?.Close();
 
         if (_queueWindow is not null &&
             !_queueWindow.IsDisposed)

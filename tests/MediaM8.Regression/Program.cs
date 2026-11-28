@@ -427,6 +427,94 @@ var tests = new (string Name, Action Run)[]
         Equal(true, warning.Contains("previous saved queue may reappear", StringComparison.Ordinal));
         Equal(true, ExitConfirmation.GetMessage(false, 0, false) is not null);
     }),
+    ("History: missing data and terminal outcomes persist with request settings", () => WithQueueFile(path =>
+    {
+        var store = new DownloadHistoryStore(path);
+        Equal<string?>(null, store.Read(out var empty));
+        Equal(0, empty.Length);
+        var request = Request("history") with { DownloadAsMp3 = false, VideoQuality = "1080p", DownloadPlaylist = true };
+        var date = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+        var states = new[] { DownloadQueueState.Completed, DownloadQueueState.CompletedWithSkips,
+            DownloadQueueState.Skipped, DownloadQueueState.Failed, DownloadQueueState.Stopped };
+        foreach (var state in states)
+            Equal<string?>(null, store.Record(new(date, request, state, "recorded")));
+        Equal<string?>(null, new DownloadHistoryStore(path).Read(out var records));
+        Equal(states.Length, records.Length);
+        for (var i = 0; i < states.Length; i++)
+            Equal(new DownloadHistoryEntry(date, request, states[i], "recorded"), records[i]);
+    })),
+    ("History: reject pending and active requests", () => WithQueueFile(path =>
+    {
+        var store = new DownloadHistoryStore(path);
+        foreach (var state in new[] { DownloadQueueState.Pending, DownloadQueueState.Downloading })
+            Equal(true, store.Record(new(DateTimeOffset.UtcNow, Request("pending"), state, null)) is not null);
+        Equal<string?>(null, store.Read(out var records));
+        Equal(0, records.Length);
+    })),
+    ("History: clear does not touch queue, archive or media", () => WithQueueFile(path =>
+    {
+        var dir = Path.GetDirectoryName(path)!;
+        var history = new DownloadHistoryStore(Path.Combine(dir, "history.json"));
+        var archive = Path.Combine(dir, "downloaded.txt");
+        var media = Path.Combine(dir, "fixture.mp3");
+        File.WriteAllText(path, "queue");
+        File.WriteAllText(archive, "archive");
+        File.WriteAllText(media, "media");
+        Equal<string?>(null, history.Record(new(DateTimeOffset.UtcNow, Request("clear"), DownloadQueueState.Completed, null)));
+        Equal<string?>(null, history.Clear());
+        Equal<string?>(null, history.Read(out var records));
+        Equal(0, records.Length);
+        Equal("queue", File.ReadAllText(path));
+        Equal("archive", File.ReadAllText(archive));
+        Equal("media", File.ReadAllText(media));
+    })),
+    ("History: malformed and unsupported data preserved; recovery after backup", () => WithQueueFile(path =>
+    {
+        var store = new DownloadHistoryStore(path);
+        foreach (var invalid in new[] { "{broken", "null", """{"Version":2,"Entries":[]}""", """{"Version":1,"Entries":[null]}""" })
+        {
+            File.WriteAllText(path, invalid);
+            Equal(true, store.Read(out var records) is not null);
+            Equal(0, records.Length);
+            Equal(true, store.Record(new(DateTimeOffset.UtcNow, Request("new"), DownloadQueueState.Completed, null)) is not null);
+            Equal(true, store.Clear() is not null);
+            Equal(invalid, File.ReadAllText(path));
+        }
+        File.Move(path, path + ".backup");
+        Equal<string?>(null, store.Record(new(DateTimeOffset.UtcNow, Request("new"), DownloadQueueState.Completed, null)));
+        Equal<string?>(null, store.Read(out var recovered));
+        Equal(1, recovered.Length);
+        Equal(true, File.Exists(path + ".backup"));
+    })),
+    ("History: locked snapshot keeps previous records", () => WithQueueFile(path =>
+    {
+        var store = new DownloadHistoryStore(path);
+        var entry = new DownloadHistoryEntry(DateTimeOffset.UtcNow, Request("locked"), DownloadQueueState.Completed, null);
+        Equal<string?>(null, store.Record(entry));
+        var before = File.ReadAllText(path);
+        if (OperatingSystem.IsWindows())
+        {
+            using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Equal(true, store.Record(entry) is not null);
+            Equal(true, store.Clear() is not null);
+            Equal(before, File.ReadAllText(path));
+            Equal(0, Directory.GetFiles(Path.GetDirectoryName(path)!, "history-*.tmp").Length);
+        }
+    })),
+    ("History: separate locations and repeated attempts", () => WithQueueFile(path =>
+    {
+        var a = new DownloadHistoryStore(path);
+        var b = new DownloadHistoryStore(Path.Combine(Path.GetDirectoryName(path)!, "portable", "history.json"));
+        var entry = new DownloadHistoryEntry(DateTimeOffset.UtcNow, Request("retry"), DownloadQueueState.Stopped, null);
+        Equal<string?>(null, a.Record(entry));
+        Equal<string?>(null, a.Record(entry with { State = DownloadQueueState.Completed }));
+        Equal<string?>(null, b.Read(out var other));
+        Equal(0, other.Length);
+        Equal<string?>(null, a.Read(out var records));
+        Equal(2, records.Length);
+        Equal(DownloadQueueState.Stopped, records[0].State);
+        Equal(DownloadQueueState.Completed, records[1].State);
+    })),
     ("Persistent queue: order, request settings and explicit resume", () => WithQueueFile(path =>
     {
         var queue = new DownloadQueueModel();
