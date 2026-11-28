@@ -427,6 +427,50 @@ var tests = new (string Name, Action Run)[]
         Equal(true, warning.Contains("previous saved queue may reappear", StringComparison.Ordinal));
         Equal(true, ExitConfirmation.GetMessage(false, 0, false) is not null);
     }),
+    ("Clipboard: plausible single HTTP and HTTPS links", () =>
+    {
+        foreach (var link in new[] {
+            "https://example.invalid/watch?v=abc&list=123#start",
+            "http://example.invalid/video",
+            "HTTPS://example.invalid/media",
+            "  https://example.invalid/video%20title  " })
+            Equal(true, ClipboardLinkDetection.ShouldOffer("", true, () => link));
+    }),
+    ("Clipboard: ignore unrelated text and malformed links", () =>
+    {
+        foreach (var value in new string?[] { null, "", "   ", "hello world",
+            "example.invalid/video", "ftp://example.invalid/media", "file:///C:/video.mp4",
+            "https://", "https://example.invalid/a b", "See https://example.invalid/video",
+            "https://example.invalid/a\nhttps://example.invalid/b",
+            "https://example.invalid/\\video", "javascript:alert(1)" })
+            Equal(false, ClipboardLinkDetection.ShouldOffer("", true, () => value));
+    }),
+    ("Clipboard: existing input prevents clipboard access", () =>
+    {
+        var reads = 0;
+        Equal(false, ClipboardLinkDetection.ShouldOffer("existing link or draft", true, () =>
+        {
+            reads++;
+            return "https://example.invalid/video";
+        }));
+        Equal(0, reads);
+    }),
+    ("Clipboard: inactive or busy state prevents clipboard access", () =>
+    {
+        var reads = 0;
+        Equal(false, ClipboardLinkDetection.ShouldOffer("", false, () =>
+        {
+            reads++;
+            return "https://example.invalid/video";
+        }));
+        Equal(0, reads);
+    }),
+    ("Clipboard: unavailable clipboard is ignored and next activation can retry", () =>
+    {
+        Equal(false, ClipboardLinkDetection.ShouldOffer("", true,
+            () => throw new System.Runtime.InteropServices.ExternalException("Clipboard busy")));
+        Equal(true, ClipboardLinkDetection.ShouldOffer("", true, () => "https://example.invalid/video"));
+    }),
     ("Dialog: OK dismisses with OK", () =>
     {
         var policy = MessageDialogPolicy.Create(MessageChoices.Ok, false);

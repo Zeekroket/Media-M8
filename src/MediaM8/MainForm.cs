@@ -51,6 +51,7 @@ internal sealed class MainForm : Form
     private readonly ToolStripMenuItem _darkThemeItem = new("Dark");
     private readonly TextBox _txtUrl = new();
     private readonly Button _btnPaste = new();
+    private readonly Label _clipboardHint = new();
     private readonly GroupBox _previewGroup = new();
     private readonly PictureBox _previewThumbnail = new();
     private readonly Label _previewTitle = new();
@@ -142,6 +143,8 @@ internal sealed class MainForm : Form
         ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
         ApplyCurrentTheme();
         FormClosing += MainForm_FormClosing;
+        Activated += (_, _) => RefreshClipboardHint();
+        Deactivate += (_, _) => _clipboardHint.Visible = false;
         _updateTimer.Tick += async (_, _) =>
         {
             _updateTimer.Stop();
@@ -184,6 +187,7 @@ internal sealed class MainForm : Form
             if (!IsDisposed && !Disposing)
             {
                 _updateTimer.Start();
+                RefreshClipboardHint();
             }
         };
     }
@@ -194,8 +198,16 @@ internal sealed class MainForm : Form
 
         Controls.Add(NewLabel("Link to download", 20, 44));
 
+        _clipboardHint.Text = "Link detected on clipboard — click Paste.";
+        _clipboardHint.SetBounds(200, 44, 540, 20);
+        _clipboardHint.TextAlign = ContentAlignment.MiddleRight;
+        _clipboardHint.AutoEllipsis = true;
+        _clipboardHint.Visible = false;
+        Controls.Add(_clipboardHint);
+
         _txtUrl.Location = new Point(20, 67);
         _txtUrl.Size = new Size(625, 25);
+        _txtUrl.TextChanged += (_, _) => _clipboardHint.Visible = false;
         _txtUrl.TextChanged += UrlTextBox_TextChanged;
         Controls.Add(_txtUrl);
 
@@ -512,6 +524,7 @@ internal sealed class MainForm : Form
         SuspendLayout();
         try
         {
+            _clipboardHint.Width = P(540) + extraWidth;
             _txtUrl.Width = P(625) + extraWidth;
             _btnPaste.Left = P(655) + extraWidth + scroll.X;
             _previewGroup.Width = P(720) + extraWidth;
@@ -1562,6 +1575,18 @@ internal sealed class MainForm : Form
             Location = new Point(x, y),
             Size = new Size(width, height)
         };
+    }
+
+    private void RefreshClipboardHint()
+    {
+        // Only inspect on foreground activation (and the initial ready state).
+        // Never poll, remember clipboard text, or modify the link field here.
+        var canAccept = Visible && Enabled && Form.ActiveForm == this &&
+            WindowState != FormWindowState.Minimized &&
+            !_isBusy && !_setupInProgress && !_applicationUpdateInProgress &&
+            !_exitRequested && !_exitPromptOpen && _txtUrl.Enabled && _btnPaste.Enabled;
+        _clipboardHint.Visible = ClipboardLinkDetection.ShouldOffer(
+            _txtUrl.Text, canAccept, () => Clipboard.GetText(TextDataFormat.UnicodeText));
     }
 
     private void PasteLinkFromClipboard()
@@ -3025,6 +3050,8 @@ internal sealed class MainForm : Form
     private void SetUiBusy(bool busy)
     {
         _isBusy = busy;
+        if (busy)
+            _clipboardHint.Visible = false;
 
         _btnDownload.Enabled = !busy;
         _btnBrowse.Enabled = !busy;

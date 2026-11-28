@@ -38,6 +38,8 @@ Existing data is not automatically moved or deleted.
 
 1. Copy the link to the video, audio or playlist you want.
 2. Paste it into **Link to download**.
+
+   When you activate Media M8 with an empty link field and a single plausible HTTP or HTTPS link on the clipboard, a small hint appears above the field. Click the existing **Paste** button to use the clipboard content explicitly. Detection never changes the input, starts a preview or download, or adds a queue item by itself. It does not run in the background or store clipboard text. The hint only checks URL syntax, not whether the source is supported.
 3. Wait for the **Preview** to appear so you can check that Media M8 found the right media.
 4. Choose **MP3** or **Video**.
 5. Choose the quality you want.
