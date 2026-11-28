@@ -10,7 +10,7 @@ internal static class QueueDuplicateDialog
             ? "already downloading"
             : "already waiting in the queue";
 
-        return MessageBox.Show(owner,
+        return AppMessageBox.Show(owner,
             $"An equivalent download is {state}.\n\nAdd another copy anyway?",
             "Duplicate download", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;

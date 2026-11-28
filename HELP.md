@@ -190,6 +190,10 @@ Custom presets store only the format and its selected quality, not the link, des
 - **Check for Updates** — checks GitHub Releases for a newer stable version. Media M8 checks quietly shortly after startup if no successful check has been recorded in the past seven days. The last successful check and its result are remembered separately for installed and portable copies, including across restarts. Manual checks remain available at any time. If a newer stable release is available, **Update available** appears in the menu bar; click it for release information. Media M8 never installs an update automatically.
 - **About Media M8** — shows version and project information.
 
+## Dialog appearance
+
+Application-owned warnings, errors, information and confirmations follow the selected Light, Dark or Match System appearance. Confirmation buttons retain their original default choices. Windows file/folder dialogs, external installers, standalone updater-helper errors and the emergency unhandled-error dialog remain native Windows UI.
+
 ## Project
 
 Media M8 is open source:

@@ -231,7 +231,7 @@ internal static class AboutDialog
             }
             catch
             {
-                MessageBox.Show(
+                AppMessageBox.Show(
                     owner,
                     "Media M8 could not open this link.",
                     AppInfo.Name,

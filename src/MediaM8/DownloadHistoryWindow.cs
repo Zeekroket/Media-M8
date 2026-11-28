@@ -150,7 +150,7 @@ internal sealed class DownloadHistoryWindow : Form
             var folder = entry.Request.Folder;
             if (!Directory.Exists(folder))
             {
-                MessageBox.Show(this, "The recorded destination is not available.",
+                AppMessageBox.Show(this, "The recorded destination is not available.",
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -159,20 +159,20 @@ internal sealed class DownloadHistoryWindow : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "The destination could not be opened.\n\n" + ex.Message,
+            AppMessageBox.Show(this, "The destination could not be opened.\n\n" + ex.Message,
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
     private void ClearHistory()
     {
-        if (MessageBox.Show(this, "Clear all recorded download history? Downloaded files, the queue and the download archive will not be changed.",
+        if (AppMessageBox.Show(this, "Clear all recorded download history? Downloaded files, the queue and the download archive will not be changed.",
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             return;
 
         var error = _store.Clear();
         RefreshHistory();
         if (error is not null)
-            MessageBox.Show(this, error, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            AppMessageBox.Show(this, error, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }
