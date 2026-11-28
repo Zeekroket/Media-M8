@@ -17,6 +17,7 @@ internal sealed class MainForm : Form
     private readonly SessionLogger _logger;
     private readonly DownloadQueueModel _downloadQueue = new();
     private readonly QueueStore _queueStore;
+    private readonly DownloadPresetStore _presetStore = new(AppPaths.PresetsPath);
     private readonly DownloadHistoryStore _historyStore = new(AppPaths.HistoryPath);
     private bool _historyWarningShown;
     private bool _queueSaved = true;
@@ -252,7 +253,7 @@ internal sealed class MainForm : Form
         _cmbVideoQuality.Location = new Point(20, 29);
         _cmbVideoQuality.Size = new Size(145, 25);
         _cmbVideoQuality.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbVideoQuality.Items.AddRange(new object[] { "Best", "1080p", "720p", "480p" });
+        _cmbVideoQuality.Items.AddRange(DownloadPresetStore.VideoQualities);
         _cmbVideoQuality.SelectedIndex = 0;
         _cmbVideoQuality.Enabled = false;
         groupVideoQuality.Controls.Add(_cmbVideoQuality);
@@ -263,8 +264,7 @@ internal sealed class MainForm : Form
         _cmbAudioQuality.Location = new Point(20, 29);
         _cmbAudioQuality.Size = new Size(145, 25);
         _cmbAudioQuality.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbAudioQuality.Items.AddRange(
-            new object[] { "Best (VBR 0)", "320 kbps", "256 kbps", "192 kbps", "128 kbps" });
+        _cmbAudioQuality.Items.AddRange(DownloadPresetStore.AudioQualities);
         _cmbAudioQuality.SelectedIndex = 0;
         groupAudioQuality.Controls.Add(_cmbAudioQuality);
 
@@ -641,6 +641,16 @@ internal sealed class MainForm : Form
         presetsMenu.DropDownItems.Add(new ToolStripSeparator());
         presetsMenu.DropDownItems.Add(video1080Preset);
         presetsMenu.DropDownItems.Add(videoBestPreset);
+        presetsMenu.DropDownItems.Add(new ToolStripSeparator());
+
+        var customPresets = new ToolStripMenuItem("Custom presets");
+        var removePresets = new ToolStripMenuItem("Remove custom preset");
+        var savePreset = new ToolStripMenuItem("Save current as preset...", null,
+            (_, _) => SaveCustomPreset());
+        presetsMenu.DropDownItems.Add(customPresets);
+        presetsMenu.DropDownItems.Add(savePreset);
+        presetsMenu.DropDownItems.Add(removePresets);
+        presetsMenu.DropDownOpening += (_, _) => RefreshCustomPresets(customPresets, removePresets, savePreset);
 
         var queueMenu = new ToolStripMenuItem("&Queue");
         var openQueueItem = new ToolStripMenuItem(
@@ -865,6 +875,78 @@ internal sealed class MainForm : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    private void RefreshCustomPresets(ToolStripMenuItem applyMenu,
+        ToolStripMenuItem removeMenu, ToolStripMenuItem saveItem)
+    {
+        foreach (ToolStripItem item in applyMenu.DropDownItems.Cast<ToolStripItem>().ToArray())
+            item.Dispose();
+        foreach (ToolStripItem item in removeMenu.DropDownItems.Cast<ToolStripItem>().ToArray())
+            item.Dispose();
+
+        var error = _presetStore.Read(out var presets);
+        if (error is not null)
+        {
+            applyMenu.DropDownItems.Add(new ToolStripMenuItem("Custom presets unavailable...", null,
+                (_, _) => MessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
+        }
+        else if (presets.Length == 0)
+        {
+            applyMenu.DropDownItems.Add(new ToolStripMenuItem("(No custom presets)") { Enabled = false });
+        }
+        else
+        {
+            foreach (var preset in presets)
+            {
+                // Ampersands are literal user data, not menu mnemonics.
+                var name = preset.Name.Replace("&", "&&");
+                var format = preset.DownloadAsMp3 ? "MP3" : "Video";
+                applyMenu.DropDownItems.Add(new ToolStripMenuItem(
+                    $"{name} ({format} · {preset.Quality})", null,
+                    (_, _) => ApplyPreset(preset.DownloadAsMp3, preset.Quality)));
+                removeMenu.DropDownItems.Add(new ToolStripMenuItem(name, null,
+                    (_, _) => RemoveCustomPreset(preset)));
+            }
+        }
+
+        saveItem.Enabled = error is null && !_isBusy;
+        removeMenu.Enabled = error is null && presets.Length > 0;
+        ThemeManager.ApplyMenu(_mainMenu);
+    }
+
+    private void SaveCustomPreset()
+    {
+        if (_isBusy)
+            return;
+
+        var mp3 = _radioMp3.Checked;
+        var quality = (mp3 ? _cmbAudioQuality : _cmbVideoQuality).SelectedItem?.ToString();
+        if (quality is null || !DownloadPresetStore.IsSupportedQuality(mp3, quality))
+            return;
+
+        using var dialog = new SavePresetDialog(mp3, quality);
+        while (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            var error = _presetStore.Add(dialog.PresetName, mp3, quality);
+            if (error is null)
+                return;
+
+            MessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            dialog.DialogResult = DialogResult.None;
+        }
+    }
+
+    private void RemoveCustomPreset(DownloadPreset preset)
+    {
+        if (MessageBox.Show(this, $"Remove the custom preset '{preset.Name}'?",
+                "Remove custom preset", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+
+        var error = _presetStore.Remove(preset);
+        if (error is not null)
+            MessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+
     private void ApplyPreset(
         bool downloadAsMp3,
         string quality)
@@ -879,6 +961,9 @@ internal sealed class MainForm : Form
                 MessageBoxIcon.Information);
             return;
         }
+
+        if (!DownloadPresetStore.IsSupportedQuality(downloadAsMp3, quality))
+            return;
 
         if (downloadAsMp3)
         {

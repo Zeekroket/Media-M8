@@ -13,6 +13,7 @@
     <Compile Include="../../src/MediaM8/DownloadQueue.cs" Link="Production/DownloadQueue.cs" />
     <Compile Include="../../src/MediaM8/QueueStore.cs" Link="Production/QueueStore.cs" />
     <Compile Include="../../src/MediaM8/DownloadHistoryStore.cs" Link="Production/DownloadHistoryStore.cs" />
+    <Compile Include="../../src/MediaM8/DownloadPresetStore.cs" Link="Production/DownloadPresetStore.cs" />
     <Compile Include="../../src/MediaM8/ExitConfirmation.cs" Link="Production/ExitConfirmation.cs" />
     <Compile Include="../../src/MediaM8/DownloadFailure.cs" Link="Production/DownloadFailure.cs" />
     <Compile Include="../../src/MediaM8/DestinationFolder.cs" Link="Production/DestinationFolder.cs" />

@@ -179,7 +179,11 @@ A listed site can temporarily stop working when that website changes. Some sites
 - **Video — 1080p**
 - **Video — Best quality**
 
-Choosing a preset only updates the existing download type and quality controls. You can still change those controls manually afterwards.
+Choosing a preset only updates the existing download type and quality controls. You can still change those controls manually afterwards. Applying a preset never starts a download.
+
+Choose your MP3 or Video format and quality, then select **Presets → Save current as preset...** and enter a name. Apply a saved preset from **Presets → Custom presets**. To remove one, choose **Presets → Remove custom preset** and confirm. Names must be unique among custom presets (ignoring case); existing entries are not silently overwritten. Built-in presets remain unchanged.
+
+Custom presets store only the format and its selected quality, not the link, destination or other download options. They are saved in `presets.json` in the active application data location, separately for installed and portable copies. Invalid or unreadable preset data is not applied or overwritten; built-in presets still work. If necessary, close Media M8 and move the unreadable file to a backup location before reopening.
 
 **Help**
 - **Media M8 Help** — opens this page.

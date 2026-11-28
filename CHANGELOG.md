@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Named custom download presets for supported MP3 and video format/quality combinations, saved locally.
 - Local download history with recorded outcomes, original request details, destination access and explicit clearing.
 - Warn before adding or retrying an equivalent pending or active download request, including restored queue items.
 - Persist waiting and stopped download requests locally across restarts and updates; restore waiting work paused and interrupted work as Stopped.
