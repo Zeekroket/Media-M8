@@ -135,7 +135,7 @@ internal sealed class QueueWindow : Form
         _retryButton.Click += async (_, _) =>
         {
             if (GetSelectedQueueItem() is not { } selected ||
-                _queue.Retry(selected.Id) is not { } retried)
+                _queue.Retry(selected.Id, duplicate => QueueDuplicateDialog.Confirm(this, duplicate)) is not { } retried)
             {
                 return;
             }
