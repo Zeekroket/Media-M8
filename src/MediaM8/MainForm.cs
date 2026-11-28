@@ -159,14 +159,14 @@ internal sealed class MainForm : Form
             if (showUpdateComplete)
             {
                 showUpdateComplete = false;
-                MessageBox.Show(this, "The portable update has been applied. Media M8 has been restarted.",
+                AppMessageBox.Show(this, "The portable update has been applied. Media M8 has been restarted.",
                     "Update complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
 
             if (_queueStorageError is { } storageError)
             {
                 try { _logger.Write(storageError, "QUEUE"); } catch { /* Storage errors must not prevent normal use. */ }
-                MessageBox.Show(this, storageError, "Queue storage unavailable",
+                AppMessageBox.Show(this, storageError, "Queue storage unavailable",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
 
@@ -755,7 +755,7 @@ internal sealed class MainForm : Form
             BeginInvoke(new Action(() =>
             {
                 if (!IsDisposed && !Disposing && !_exitRequested && !_queueSaved)
-                    MessageBox.Show(this, error, "Queue changes not saved",
+                    AppMessageBox.Show(this, error, "Queue changes not saved",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }));
         }
@@ -792,7 +792,7 @@ internal sealed class MainForm : Form
                 BeginInvoke(new Action(() =>
                 {
                     if (!IsDisposed && !Disposing && !_exitRequested)
-                        MessageBox.Show(this, "The download outcome was not saved to history.\n\n" + error,
+                        AppMessageBox.Show(this, "The download outcome was not saved to history.\n\n" + error,
                             "Download history", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }));
             }
@@ -887,7 +887,7 @@ internal sealed class MainForm : Form
         if (error is not null)
         {
             applyMenu.DropDownItems.Add(new ToolStripMenuItem("Custom presets unavailable...", null,
-                (_, _) => MessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
+                (_, _) => AppMessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
         }
         else if (presets.Length == 0)
         {
@@ -930,21 +930,21 @@ internal sealed class MainForm : Form
             if (error is null)
                 return;
 
-            MessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            AppMessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             dialog.DialogResult = DialogResult.None;
         }
     }
 
     private void RemoveCustomPreset(DownloadPreset preset)
     {
-        if (MessageBox.Show(this, $"Remove the custom preset '{preset.Name}'?",
+        if (AppMessageBox.Show(this, $"Remove the custom preset '{preset.Name}'?",
                 "Remove custom preset", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             return;
 
         var error = _presetStore.Remove(preset);
         if (error is not null)
-            MessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            AppMessageBox.Show(this, error, "Custom presets", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private void ApplyPreset(
@@ -953,7 +953,7 @@ internal sealed class MainForm : Form
     {
         if (_isBusy)
         {
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Finish or stop the current download first.",
                 AppInfo.Name,
@@ -983,7 +983,7 @@ internal sealed class MainForm : Form
     {
         if (_isBusy || _queueWorkerRunning)
         {
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Finish or stop the current download first.",
                 AppInfo.Name,
@@ -1013,7 +1013,7 @@ internal sealed class MainForm : Form
                 $"Download tool health check failed: {ex}",
                 "ERROR");
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not check the download tools." +
                 Environment.NewLine +
@@ -1033,7 +1033,7 @@ internal sealed class MainForm : Form
     {
         if (_isBusy || _queueWorkerRunning)
         {
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Finish or stop the current download first.",
                 AppInfo.Name,
@@ -1042,7 +1042,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        var confirmation = MessageBox.Show(
+        var confirmation = AppMessageBox.Show(
             this,
             "Media M8 will download fresh copies of its download tools from their official project releases and verify them before use." +
             Environment.NewLine +
@@ -1076,7 +1076,7 @@ internal sealed class MainForm : Form
 
             _status.Text = "Download tools updated.";
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Download tools were updated and verified.",
                 "Download tools updated",
@@ -1090,7 +1090,7 @@ internal sealed class MainForm : Form
                 "ERROR");
             _status.Text = "Download tool update failed.";
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not update the download tools." +
                 Environment.NewLine +
@@ -1279,7 +1279,7 @@ internal sealed class MainForm : Form
             switch (result.Availability)
             {
                 case UpdateAvailability.NoPublishedRelease:
-                    MessageBox.Show(
+                    AppMessageBox.Show(
                         this,
                         "There is no published Media M8 release yet." +
                         Environment.NewLine +
@@ -1291,7 +1291,7 @@ internal sealed class MainForm : Form
                     break;
 
                 case UpdateAvailability.UpToDate:
-                    MessageBox.Show(
+                    AppMessageBox.Show(
                         this,
                         $"Media M8 {result.InstalledVersion} is up to date." +
                         Environment.NewLine +
@@ -1329,7 +1329,7 @@ internal sealed class MainForm : Form
                 $"Update check failed: {ex}",
                 "ERROR");
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not check for updates." +
                 Environment.NewLine +
@@ -1372,7 +1372,7 @@ internal sealed class MainForm : Form
             (_downloadQueue.PendingCount > 0 && !_downloadQueue.IsPaused) ||
             !_queueSaved)
         {
-            MessageBox.Show(this,
+            AppMessageBox.Show(this,
                 "Finish active downloads and pause any waiting queue before updating Media M8. Queue changes must be saved first.",
                 "Update unavailable", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
@@ -1402,7 +1402,7 @@ internal sealed class MainForm : Form
             var message = AppPaths.IsPortable
                 ? $"Media M8 {version} is ready. Close Media M8, apply the update and restart? Your tools, logs, settings and saved queue will be kept."
                 : $"Media M8 {version} is ready. Close Media M8 and open the Windows installer? Follow the installer to complete the update. Your saved queue will be kept.";
-            if (MessageBox.Show(this, message, "Update ready",
+            if (AppMessageBox.Show(this, message, "Update ready",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
             {
                 return;
@@ -1414,7 +1414,7 @@ internal sealed class MainForm : Form
         catch (Exception ex)
         {
             _logger.Write($"Application update failed: {ex}", "UPDATE");
-            MessageBox.Show(this,
+            AppMessageBox.Show(this,
                 "Media M8 could not prepare the update. Your existing application has not been replaced. Try again later or open the release page.\n\n" + ex.Message,
                 "Update failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
@@ -1460,7 +1460,7 @@ internal sealed class MainForm : Form
                 $"Could not open Media M8 Help: {ex}",
                 "ERROR");
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not open the Help page.",
                 AppInfo.Name,
@@ -1478,7 +1478,7 @@ internal sealed class MainForm : Form
     {
         if (string.IsNullOrWhiteSpace(folder))
         {
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Choose a download folder first.",
                 AppInfo.Name,
@@ -1502,7 +1502,7 @@ internal sealed class MainForm : Form
                 $"Could not open download folder: {ex}",
                 "ERROR");
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not open the download folder.",
                 AppInfo.Name,
@@ -1530,7 +1530,7 @@ internal sealed class MainForm : Form
                 $"Could not open logs folder: {ex}",
                 "ERROR");
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not open the logs folder.",
                 AppInfo.Name,
@@ -1570,7 +1570,7 @@ internal sealed class MainForm : Form
         {
             if (!Clipboard.ContainsText())
             {
-                MessageBox.Show(
+                AppMessageBox.Show(
                     this,
                     "The clipboard does not contain text to paste.",
                     AppInfo.Name,
@@ -1583,7 +1583,7 @@ internal sealed class MainForm : Form
 
             if (string.IsNullOrWhiteSpace(text))
             {
-                MessageBox.Show(
+                AppMessageBox.Show(
                     this,
                     "The clipboard does not contain text to paste.",
                     AppInfo.Name,
@@ -1602,7 +1602,7 @@ internal sealed class MainForm : Form
                 $"Could not read text from the clipboard: {ex}",
                 "ERROR");
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not paste from the clipboard. Try copying the link again.",
                 AppInfo.Name,
@@ -1863,7 +1863,7 @@ internal sealed class MainForm : Form
 
         if (string.IsNullOrWhiteSpace(url))
         {
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Paste a link first.",
                 AppInfo.Name,
@@ -1876,7 +1876,7 @@ internal sealed class MainForm : Form
             (parsedUri.Scheme != Uri.UriSchemeHttp &&
              parsedUri.Scheme != Uri.UriSchemeHttps))
         {
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "That link doesn't look valid. Paste a web link and try again.",
                 AppInfo.Name,
@@ -1887,7 +1887,7 @@ internal sealed class MainForm : Form
 
         if (string.IsNullOrWhiteSpace(folder))
         {
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Choose an output folder first.",
                 AppInfo.Name,
@@ -2841,7 +2841,7 @@ internal sealed class MainForm : Form
             _progressBar.Value = 100;
             _status.Text = "Setup complete. Ready to download.";
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 is ready to use!" +
                 Environment.NewLine +
@@ -2859,7 +2859,7 @@ internal sealed class MainForm : Form
             _logger.Write($"Tool installation failed: {ex}", "ERROR");
             _status.Text = "Setup failed. Click DOWNLOAD to try again.";
 
-            MessageBox.Show(
+            AppMessageBox.Show(
                 this,
                 "Media M8 could not complete setup. Check your internet connection and try again. More information is available under Details.",
                 "Setup failed",
@@ -2940,7 +2940,7 @@ internal sealed class MainForm : Form
                     $"Could not open first-run help: {ex}",
                     "ERROR");
 
-                MessageBox.Show(
+                AppMessageBox.Show(
                     dialog,
                     "Media M8 could not open the Help page.",
                     AppInfo.Name,
@@ -3068,7 +3068,7 @@ internal sealed class MainForm : Form
                 DialogResult choice;
                 try
                 {
-                    choice = MessageBox.Show(this, warning, "Close Media M8?",
+                    choice = AppMessageBox.Show(this, warning, "Close Media M8?",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                 }
                 finally

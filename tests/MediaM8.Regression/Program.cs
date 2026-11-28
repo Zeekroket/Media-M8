@@ -427,6 +427,31 @@ var tests = new (string Name, Action Run)[]
         Equal(true, warning.Contains("previous saved queue may reappear", StringComparison.Ordinal));
         Equal(true, ExitConfirmation.GetMessage(false, 0, false) is not null);
     }),
+    ("Dialog: OK dismisses with OK", () =>
+    {
+        var policy = MessageDialogPolicy.Create(MessageChoices.Ok, false);
+        Equal(MessageChoice.Ok, policy.First);
+        Equal<MessageChoice?>(null, policy.Second);
+        Equal(MessageChoice.Ok, policy.Default);
+        Equal<MessageChoice?>(MessageChoice.Ok, policy.Dismiss);
+    }),
+    ("Dialog: OK/Cancel default and dismissal", () =>
+    {
+        var policy = MessageDialogPolicy.Create(MessageChoices.OkCancel, false);
+        Equal(MessageChoice.Ok, policy.Default);
+        Equal<MessageChoice?>(MessageChoice.Cancel, policy.Second);
+        Equal<MessageChoice?>(MessageChoice.Cancel, policy.Dismiss);
+        Equal(MessageChoice.Cancel, MessageDialogPolicy.Create(MessageChoices.OkCancel, true).Default);
+    }),
+    ("Dialog: Yes/No default No and no implicit dismissal", () =>
+    {
+        var policy = MessageDialogPolicy.Create(MessageChoices.YesNo, true);
+        Equal(MessageChoice.Yes, policy.First);
+        Equal<MessageChoice?>(MessageChoice.No, policy.Second);
+        Equal(MessageChoice.No, policy.Default);
+        Equal<MessageChoice?>(null, policy.Dismiss);
+        Equal(MessageChoice.Yes, MessageDialogPolicy.Create(MessageChoices.YesNo, false).Default);
+    }),
     ("Presets: supported format and quality combinations persist", () => WithQueueFile(path =>
     {
         var store = new DownloadPresetStore(path);

@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Follow the selected Appearance for application-owned warnings, errors, information and confirmation dialogs.
 - Show the portable update completion dialog once, owned by the restarted main window after it becomes visible.
 
 ## [0.3.0]

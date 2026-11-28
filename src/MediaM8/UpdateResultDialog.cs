@@ -72,7 +72,7 @@ internal static class UpdateResultDialog
             }
             catch
             {
-                MessageBox.Show(
+                AppMessageBox.Show(
                     dialog,
                     "Media M8 could not open the release page.",
                     AppInfo.Name,
