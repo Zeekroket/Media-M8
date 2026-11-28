@@ -161,7 +161,7 @@ internal sealed class MainForm : Form
 
             if (_queueStorageError is { } storageError)
             {
-                _logger.Write(storageError, "QUEUE");
+                try { _logger.Write(storageError, "QUEUE"); } catch { /* Storage errors must not prevent normal use. */ }
                 MessageBox.Show(this, storageError, "Queue storage unavailable",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -170,9 +170,9 @@ internal sealed class MainForm : Form
             await EnsureFirstRunSetupAsync();
             if (!IsDisposed && !Disposing && !_queueWorkerRunning)
             {
-                if (_downloadQueue.PendingCount > 0)
+                if (_downloadQueue.PendingCount > 0 && _downloadQueue.IsPaused)
                     _status.Text = $"Queue restored · {_downloadQueue.PendingCount} waiting. Open Queue to resume.";
-                else if (_downloadQueue.Items.Count > 0)
+                else if (_downloadQueue.Items.Any(item => item.State == DownloadQueueState.Stopped))
                     _status.Text = "Queue restored · Open Queue to retry stopped items.";
                 else if (_downloadQueue.IsPaused)
                     _status.Text = "Queue paused.";
@@ -735,7 +735,7 @@ internal sealed class MainForm : Form
         _queueSaved = error is null;
         if (error is not null && _queueStorageError is null)
         {
-            _logger.Write(error, "QUEUE");
+            try { _logger.Write(error, "QUEUE"); } catch { /* Storage errors must not interrupt the worker. */ }
             // Do not enter a modal message loop inside a queue state transition.
             BeginInvoke(new Action(() =>
             {
@@ -1238,7 +1238,7 @@ internal sealed class MainForm : Form
 
         if (_isBusy || _queueWorkerRunning ||
             (_downloadQueue.PendingCount > 0 && !_downloadQueue.IsPaused) ||
-            (!_queueSaved && _downloadQueue.Items.Count > 0))
+            !_queueSaved)
         {
             MessageBox.Show(this,
                 "Finish active downloads and pause any waiting queue before updating Media M8. Queue changes must be saved first.",

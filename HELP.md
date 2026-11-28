@@ -124,7 +124,7 @@ Some websites provide less information than others, so not every field will alwa
 
 When **Update available** appears, click it or use **Help → Check for Updates**. Choose **Download update** to fetch the matching package for your current distribution. Media M8 verifies the package against the SHA-256 digest published by GitHub before offering to continue.
 
-After the download, confirm the update or choose Cancel. Finish the active download and pause any waiting queue before updating. Queue changes must be saved before an update with outstanding requests.
+After the download, confirm the update or choose Cancel. Finish the active download and pause any waiting queue before updating. Queue changes must be saved before updating.
 
 - **Installed:** Media M8 closes and opens the Windows installer. Complete the installation using its normal prompts.
 - **Portable:** Media M8 closes, replaces its executable and restarts. Existing tools, logs, settings, saved queue and the portable marker are kept. If replacement fails, the updater reports the problem and attempts to restore the original executable.
