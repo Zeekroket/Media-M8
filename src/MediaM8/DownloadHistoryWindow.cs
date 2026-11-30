@@ -18,6 +18,7 @@ internal sealed class DownloadHistoryWindow : Form
     private readonly Label _status = new();
     private readonly Button _openFolder = new();
     private readonly Button _clear = new();
+    private readonly Button _export = new();
 
     public DownloadHistoryWindow(DownloadHistoryStore store)
     {
@@ -107,9 +108,17 @@ internal sealed class DownloadHistoryWindow : Form
         refresh.Click += (_, _) => RefreshHistory();
         Controls.Add(refresh);
 
+        _export.Text = "Export view...";
+        _export.SetBounds(370, 459, 125, 32);
+        _export.TabIndex = 10;
+        _export.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        _export.AccessibleName = "Export current history view as CSV";
+        _export.Click += (_, _) => ExportView();
+        Controls.Add(_export);
+
         var close = new Button { Text = "Close", DialogResult = DialogResult.Cancel };
         close.SetBounds(650, 459, 90, 32);
-        close.TabIndex = 10;
+        close.TabIndex = 11;
         close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         close.Click += (_, _) => Close();
         Controls.Add(close);
@@ -189,6 +198,7 @@ internal sealed class DownloadHistoryWindow : Form
         _reset.Enabled = _search.Text.Length > 0 || outcome.HasValue;
         // Clear history always refers to the entire store, not the filtered view.
         _clear.Enabled = _readError is null && _entries.Length > 0;
+        _export.Enabled = _readError is null && visible.Length > 0;
         _status.Text = _readError is not null ? "History unavailable. See details."
             : _entries.Length == 0 ? "No recorded download requests."
             : visible.Length == 0 ? $"No matching records (0 of {_entries.Length})."
@@ -244,6 +254,59 @@ internal sealed class DownloadHistoryWindow : Form
         catch (Exception ex)
         {
             AppMessageBox.Show(this, "The destination could not be opened.\n\n" + ex.Message,
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ExportView()
+    {
+        if (_readError is not null || _items.Items.Count == 0) return;
+
+        // Snapshot the exact visible order before modal dialogs allow refreshes.
+        var entries = _items.Items.Cast<ListViewItem>()
+            .Select(row => (DownloadHistoryEntry)row.Tag!).ToArray();
+        using var dialog = new SaveFileDialog
+        {
+            Title = $"Export current history view ({entries.Length} recorded requests)",
+            Filter = "CSV files (*.csv)|*.csv",
+            DefaultExt = "csv",
+            AddExtension = true,
+            FileName = "MediaM8-history.csv",
+            CheckPathExists = true,
+            ValidateNames = true,
+            OverwritePrompt = false,
+            RestoreDirectory = true
+        };
+
+        try
+        {
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                _status.Text = "Export canceled. No file was written.";
+                return;
+            }
+
+            var path = Path.GetFullPath(dialog.FileName);
+            if (!string.Equals(Path.GetExtension(path), ".csv", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Choose a destination with a .csv extension.");
+
+            var overwrite = File.Exists(path);
+            if (overwrite && AppMessageBox.Show(this,
+                    $"Replace this existing CSV file?\n\n{path}",
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                _status.Text = "Export canceled. No file was written.";
+                return;
+            }
+
+            DownloadHistoryCsv.Save(path, entries, overwrite);
+            AppMessageBox.Show(this,
+                $"Exported {entries.Length} recorded download requests to:\n\n{path}\n\nRecorded outcomes only; output files have not been verified. The CSV contains private links and paths.",
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            AppMessageBox.Show(this, "History could not be exported.\n\n" + ex.Message,
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
