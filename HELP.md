@@ -190,6 +190,8 @@ A listed site can temporarily stop working when that website changes. Some sites
 - **Video — 1080p**
 - **Video — Best quality**
 
+Choose **Presets → Built-in presets** for MP3 — Best quality, MP3 — 320 kbps, Video — Best quality or Video — 1080p. Built-in and custom presets have separate submenus, followed by the save and remove actions.
+
 Choosing a preset only updates the existing download type and quality controls. You can still change those controls manually afterwards. Applying a preset never starts a download.
 
 Choose your MP3 or Video format and quality, then select **Presets → Save current as preset...** and enter a name. Apply a saved preset from **Presets → Custom presets**. To remove one, choose **Presets → Remove custom preset** and confirm. Names must be unique among custom presets (ignoring case); existing entries are not silently overwritten. Built-in presets remain unchanged.
