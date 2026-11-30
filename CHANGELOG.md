@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Pace bounded native HTTP and fragment retries during active downloads without restarting failed processes (#111).
 - Document release quality gate mapping and dependency evidence requirements; no application behavior change.
 
 ## [0.4.0]
