@@ -7,6 +7,12 @@ namespace MediaM8;
 internal sealed class DownloadHistoryWindow : Form
 {
     private readonly DownloadHistoryStore _store;
+    private readonly TextBox _search = new();
+    private readonly ComboBox _outcome = new();
+    private readonly Button _reset = new();
+    private DownloadHistoryEntry[] _entries = [];
+    private string? _readError;
+    private bool _updatingFilters;
     private readonly ListView _items = new();
     private readonly TextBox _details = new();
     private readonly Label _status = new();
@@ -18,11 +24,41 @@ internal sealed class DownloadHistoryWindow : Form
         _store = store;
         Text = "Media M8 Download History";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(760, 460);
-        MinimumSize = new Size(640, 400);
+        ClientSize = new Size(760, 506);
+        MinimumSize = new Size(640, 446);
         Font = new Font("Segoe UI", 9f);
 
-        _items.SetBounds(20, 20, 720, 205);
+        var searchLabel = new Label { Text = "&Search:", TabIndex = 0 };
+        searchLabel.SetBounds(20, 23, 60, 24);
+        _search.SetBounds(80, 20, 325, 26);
+        _search.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        _search.AccessibleName = "Search title or URL";
+        _search.TabIndex = 1;
+
+        var outcomeLabel = new Label { Text = "&Outcome:", TabIndex = 2 };
+        outcomeLabel.SetBounds(420, 23, 65, 24);
+        outcomeLabel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _outcome.SetBounds(485, 20, 150, 26);
+        _outcome.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _outcome.DropDownStyle = ComboBoxStyle.DropDownList;
+        _outcome.AccessibleName = "Filter by outcome";
+        _outcome.TabIndex = 3;
+        _outcome.Items.Add("All outcomes");
+        foreach (var state in DownloadHistoryFilter.Outcomes)
+            _outcome.Items.Add(FormatState(state));
+        _outcome.SelectedIndex = 0;
+
+        _reset.Text = "&Reset";
+        _reset.SetBounds(645, 17, 95, 32);
+        _reset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _reset.TabIndex = 4;
+        _search.TextChanged += (_, _) => ApplyFilters();
+        _outcome.SelectedIndexChanged += (_, _) => ApplyFilters();
+        _reset.Click += (_, _) => ResetFilters();
+        Controls.AddRange([searchLabel, _search, outcomeLabel, _outcome, _reset]);
+
+        _items.SetBounds(20, 66, 720, 205);
+        _items.TabIndex = 5;
         _items.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _items.View = View.Details;
         _items.FullRowSelect = true;
@@ -35,7 +71,8 @@ internal sealed class DownloadHistoryWindow : Form
         _items.SelectedIndexChanged += (_, _) => ShowSelection();
         Controls.Add(_items);
 
-        _details.SetBounds(20, 237, 720, 128);
+        _details.SetBounds(20, 283, 720, 128);
+        _details.TabIndex = 6;
         _details.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _details.Multiline = true;
         _details.ReadOnly = true;
@@ -43,31 +80,36 @@ internal sealed class DownloadHistoryWindow : Form
         _details.AccessibleName = "Selected download details";
         Controls.Add(_details);
 
-        _status.SetBounds(20, 375, 720, 24);
+        _status.SetBounds(20, 421, 720, 24);
+        _status.TabStop = false;
         _status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         _status.AutoEllipsis = true;
         Controls.Add(_status);
 
         _openFolder.Text = "Open folder";
-        _openFolder.SetBounds(20, 413, 115, 32);
+        _openFolder.SetBounds(20, 459, 115, 32);
+        _openFolder.TabIndex = 7;
         _openFolder.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
         _openFolder.Click += (_, _) => OpenSelectedFolder();
         Controls.Add(_openFolder);
 
         _clear.Text = "Clear history";
-        _clear.SetBounds(145, 413, 115, 32);
+        _clear.SetBounds(145, 459, 115, 32);
+        _clear.TabIndex = 8;
         _clear.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
         _clear.Click += (_, _) => ClearHistory();
         Controls.Add(_clear);
 
         var refresh = new Button { Text = "Refresh" };
-        refresh.SetBounds(270, 413, 90, 32);
+        refresh.SetBounds(270, 459, 90, 32);
+        refresh.TabIndex = 9;
         refresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
         refresh.Click += (_, _) => RefreshHistory();
         Controls.Add(refresh);
 
         var close = new Button { Text = "Close", DialogResult = DialogResult.Cancel };
-        close.SetBounds(650, 413, 90, 32);
+        close.SetBounds(650, 459, 90, 32);
+        close.TabIndex = 10;
         close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         close.Click += (_, _) => Close();
         Controls.Add(close);
@@ -93,29 +135,66 @@ internal sealed class DownloadHistoryWindow : Form
 
     public void RefreshHistory()
     {
+        _readError = _store.Read(out _entries);
+        ApplyFilters();
+    }
+
+    private void ResetFilters()
+    {
+        _updatingFilters = true;
+        try
+        {
+            _search.Clear();
+            _outcome.SelectedIndex = 0;
+        }
+        finally { _updatingFilters = false; }
+        ApplyFilters();
+        _search.Focus();
+    }
+
+    private void ApplyFilters()
+    {
+        if (_updatingFilters) return;
+
         var selected = Selected;
-        var error = _store.Read(out var entries);
+        DownloadQueueState? outcome = _outcome.SelectedIndex > 0
+            ? DownloadHistoryFilter.Outcomes[_outcome.SelectedIndex - 1]
+            : null;
+        var visible = DownloadHistoryFilter.Apply(_entries, _search.Text, outcome);
+        var filtered = !string.IsNullOrWhiteSpace(_search.Text) || outcome.HasValue;
+
+        // Prefer the same record instance while filtering the current snapshot.
+        // On refresh, the store deserializes new instances; fall back to value equality.
+        var selectedIndex = selected is null ? -1 : Array.FindIndex(visible, e => ReferenceEquals(e, selected));
+        if (selected is not null && selectedIndex < 0 && !_entries.Any(e => ReferenceEquals(e, selected)))
+            selectedIndex = Array.FindIndex(visible, e => e == selected);
+
         _items.BeginUpdate();
         try
         {
             _items.Items.Clear();
-            foreach (var entry in entries.Reverse())
+            for (var index = 0; index < visible.Length; index++)
             {
+                var entry = visible[index];
                 var row = new ListViewItem(entry.RecordedAtUtc.ToLocalTime().ToString("g")) { Tag = entry };
                 row.SubItems.Add(FormatState(entry.State));
                 row.SubItems.Add(entry.Request.DisplayName);
                 _items.Items.Add(row);
-                if (entry == selected)
+                if (index == selectedIndex)
                     row.Selected = true;
             }
         }
         finally { _items.EndUpdate(); }
 
-        _clear.Enabled = error is null && entries.Length > 0;
-        _status.Text = error is null ? $"{entries.Length} recorded download requests." : "History unavailable. See details.";
+        _reset.Enabled = _search.Text.Length > 0 || outcome.HasValue;
+        // Clear history always refers to the entire store, not the filtered view.
+        _clear.Enabled = _readError is null && _entries.Length > 0;
+        _status.Text = _readError is not null ? "History unavailable. See details."
+            : _entries.Length == 0 ? "No recorded download requests."
+            : visible.Length == 0 ? $"No matching records (0 of {_entries.Length})."
+            : filtered ? $"{visible.Length} of {_entries.Length} recorded download requests."
+            : $"{_entries.Length} recorded download requests.";
         ShowSelection();
-        if (error is not null)
-            _details.Text = error;
     }
 
     private static string FormatState(DownloadQueueState state) =>
@@ -124,7 +203,12 @@ internal sealed class DownloadHistoryWindow : Form
     private void ShowSelection()
     {
         var entry = Selected;
-        _openFolder.Enabled = entry is not null;
+        _openFolder.Enabled = _readError is null && entry is not null;
+        if (_readError is not null)
+        {
+            _details.Text = _readError;
+            return;
+        }
         if (entry is null)
         {
             _details.Clear();
@@ -144,7 +228,7 @@ internal sealed class DownloadHistoryWindow : Form
 
     private void OpenSelectedFolder()
     {
-        if (Selected is not { } entry) return;
+        if (_readError is not null || Selected is not { } entry) return;
         try
         {
             var folder = entry.Request.Folder;
@@ -166,7 +250,8 @@ internal sealed class DownloadHistoryWindow : Form
 
     private void ClearHistory()
     {
-        if (AppMessageBox.Show(this, "Clear all recorded download history? Downloaded files, the queue and the download archive will not be changed.",
+        if (_readError is not null || _entries.Length == 0) return;
+        if (AppMessageBox.Show(this, "Clear all recorded download history, including records hidden by filters? Downloaded files, the queue and the download archive will not be changed.",
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             return;
 
