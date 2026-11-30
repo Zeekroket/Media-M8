@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Explicit, confirmed cleanup of recognized session logs older than 30 days, preserving current, active, linked and unrelated files.
 - Explicit UTF-8 CSV export of the current download history view with spreadsheet formula-prefix protection and overwrite confirmation.
 - Search recorded download history by title or URL and filter by recorded outcome without changing stored records.
 - Add multiple newline-separated links through the Queue menu, using a single settings snapshot, validation and existing duplicate confirmation.
