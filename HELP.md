@@ -182,6 +182,7 @@ A listed site can temporarily stop working when that website changes. Some sites
 - **Update download tools** — downloads fresh verified copies from the official project releases. Nothing updates automatically in the background.
 - **Appearance → Match System / Light / Dark** — follows the Windows app theme by default, or lets you force Light or Dark. Your choice is remembered for the next launch.
 - **Open logs** — opens the folder containing Media M8 session logs.
+- **Clean up old logs...** — explicitly previews recognized `MediaM8-yyyyMMdd-HHmmss.log` files in the active logs folder whose last modification is more than 30 days old. Confirm permanent removal of the displayed candidate count (default No). Only those candidates are rechecked and may be deleted. Current, active/locked, changed, linked or unrelated files and directories are preserved; directory links are refused, not traversed. The result reports removed, skipped and failed candidates separately from entries not selected and inspection failures. Installed and portable logs stay separate. No automatic retention or deletion of other application data.
 
 **Presets**
 - **MP3 — Best quality**
