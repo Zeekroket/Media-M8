@@ -20,6 +20,93 @@ if (args is ["--playlist-fixture-wait", var readyPath])
 
 var tests = new (string Name, Action Run)[]
 {
+    ("History CSV: stable columns, UTC timestamp, formats and historical outcome", () =>
+    {
+        var date = new DateTimeOffset(2026, 11, 30, 13, 30, 0, TimeSpan.FromHours(1));
+        var entry = new DownloadHistoryEntry(date, Request("title"), DownloadQueueState.CompletedWithSkips, null);
+        var video = entry with { Request = entry.Request with { DownloadAsMp3 = false, VideoQuality = "1080p" }, State = DownloadQueueState.Failed };
+        using var writer = new StringWriter();
+        DownloadHistoryCsv.Write(writer, [entry, video]);
+        var rows = writer.ToString().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Equal(3, rows.Length);
+        Equal("\"RecordedAtUtc\",\"Outcome\",\"Title\",\"SourceUrl\",\"Format\",\"Quality\",\"Destination\",\"Verification\"", rows[0]);
+        Equal("\"2026-11-30T12:30:00.0000000+00:00\",\"With skips\",\"title\",\"https://example.invalid/title\",\"MP3\",\"Best (VBR 0)\",\"fixture-folder\",\"Recorded outcome only; output files have not been verified.\"", rows[1]);
+        Equal(true, rows[2].Contains("\"Failed\""));
+        Equal(true, rows[2].Contains("\"Video\",\"1080p\""));
+    }),
+    ("History CSV: commas, quotes, Unicode and multiline fields", () =>
+    {
+        var entry = new DownloadHistoryEntry(DateTimeOffset.UnixEpoch,
+            Request("a") with { DisplayName = "München, \"film\"\r\nnext", Folder = "folder,other" }, DownloadQueueState.Completed, null);
+        using var writer = new StringWriter();
+        DownloadHistoryCsv.Write(writer, [entry]);
+        Equal(true, writer.ToString().Contains("\"München, \"\"film\"\"\r\nnext\""));
+        Equal(true, writer.ToString().Contains("\"folder,other\""));
+        Equal(true, writer.ToString().EndsWith("\r\n", StringComparison.Ordinal));
+    }),
+    ("History CSV: neutralize formula-like fields, including whitespace and controls", () =>
+    {
+        foreach (var value in new[] { "=1+1", "+1", "-1", "@SUM(A1)", "  =1", "\tvalue", "\rvalue", "\nvalue", "\uFEFF=1", "＝1", "＋1", "－1", "＠1" })
+        {
+            var request = Request("a") with { DisplayName = value, Folder = value, AudioQuality = value };
+            using var writer = new StringWriter();
+            DownloadHistoryCsv.Write(writer, [new(DateTimeOffset.UnixEpoch, request, DownloadQueueState.Completed, null)]);
+            var escaped = "\"'" + value + "\"";
+            Equal(3, writer.ToString().Split(escaped, StringSplitOptions.None).Length - 1);
+            Equal(value, request.DisplayName);
+        }
+        var normal = Request("normal") with { DisplayName = "A + B", Folder = @"C:\Media" };
+        using var safeWriter = new StringWriter();
+        DownloadHistoryCsv.Write(safeWriter, [new(DateTimeOffset.UnixEpoch, normal, DownloadQueueState.Completed, null)]);
+        Equal(true, safeWriter.ToString().Contains("\"A + B\""));
+        Equal(true, safeWriter.ToString().Contains("\"C:\\Media\""));
+    }),
+    ("History CSV: exact filtered snapshot order and repeated requests", () =>
+    {
+        var entry = new DownloadHistoryEntry(DateTimeOffset.UnixEpoch, Request("match"), DownloadQueueState.Completed, null);
+        var newer = entry with { RecordedAtUtc = entry.RecordedAtUtc.AddSeconds(1), Request = Request("match-new") };
+        var hidden = entry with { State = DownloadQueueState.Failed, Request = Request("hidden") };
+        var visible = DownloadHistoryFilter.Apply([entry, hidden, entry, newer], "match", DownloadQueueState.Completed);
+        using var writer = new StringWriter();
+        DownloadHistoryCsv.Write(writer, visible);
+        var rows = writer.ToString().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Equal(4, rows.Length);
+        Equal(true, rows[1].Contains("\"match-new\""));
+        Equal(rows[2], rows[3]);
+        Equal(false, writer.ToString().Contains("hidden"));
+    }),
+    ("History CSV: UTF-8 BOM, explicit replacement and history unchanged", () => WithQueueFile(path =>
+    {
+        var store = new DownloadHistoryStore(path);
+        var entry = new DownloadHistoryEntry(DateTimeOffset.UnixEpoch, Request("a") with { DisplayName = "één" }, DownloadQueueState.Completed, null);
+        Equal<string?>(null, store.Record(entry));
+        var before = File.ReadAllText(path);
+        var destination = Path.Combine(Path.GetDirectoryName(path)!, "history.csv");
+        DownloadHistoryCsv.Save(destination, [entry], overwrite: false);
+        var bytes = File.ReadAllBytes(destination);
+        Equal(true, bytes.Take(3).SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }));
+        Equal(true, File.ReadAllText(destination).Contains("één"));
+        Throws<IOException>(() => DownloadHistoryCsv.Save(destination, [], overwrite: false));
+        Equal(true, bytes.SequenceEqual(File.ReadAllBytes(destination)));
+        DownloadHistoryCsv.Save(destination, [], overwrite: true);
+        Equal(1, File.ReadAllLines(destination).Length);
+        Equal(before, File.ReadAllText(path));
+        Equal(0, Directory.GetFiles(Path.GetDirectoryName(path)!, ".MediaM8-export-*.tmp").Length);
+    })),
+    ("History CSV: invalid destination and failed encoding leave existing data intact", () => WithQueueFile(path =>
+    {
+        File.WriteAllText(path, "existing history");
+        var dir = Path.GetDirectoryName(path)!;
+        var destination = Path.Combine(dir, "existing.csv");
+        File.WriteAllText(destination, "existing export");
+        var bad = new DownloadHistoryEntry(DateTimeOffset.UnixEpoch, Request("a") with { DisplayName = "\uD800" }, DownloadQueueState.Completed, null);
+        Throws<ArgumentException>(() => DownloadHistoryCsv.Save(path, [], overwrite: true));
+        Throws<System.Text.EncoderFallbackException>(() => DownloadHistoryCsv.Save(destination, [bad], overwrite: true));
+        Equal("existing history", File.ReadAllText(path));
+        Equal("existing export", File.ReadAllText(destination));
+        Throws<DirectoryNotFoundException>(() => DownloadHistoryCsv.Save(Path.Combine(dir, "missing", "out.csv"), [], overwrite: false));
+        Equal(0, Directory.GetFiles(dir, ".MediaM8-export-*.tmp").Length);
+    })),
     ("History filter: case-insensitive trimmed title or URL search only", () =>
     {
         var date = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
