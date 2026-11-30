@@ -107,7 +107,9 @@ If the saved queue is unreadable or another instance is using the same applicati
 
 Open **Queue → Download History** to see recorded download outcomes, newest first. Select an entry to see its date, title, link, original download settings, destination and result details. Completed, With skips, Skipped, Failed and Stopped outcomes are recorded when the worker reports the result; each retry is a separate attempt. Pending requests and abrupt process termination without a reported result do not create history entries.
 
-**Open folder** opens the recorded destination only if it is available; history does not verify that a media file still exists. **Clear history** requires confirmation and clears only the history records, not downloaded files, the queue or `downloaded.txt`. **Refresh** reloads the local records.
+Use **Search** to find recorded titles or URLs (case-insensitive substring matching), and **Outcome** to narrow results to a single recorded outcome. Both filters apply together; the status shows matching and total counts. **Reset** clears both filters. Empty history and no matches are shown separately. Filtering does not change the stored records or fetch new titles.
+
+**Open folder** opens the selected record's destination only if it is available; history does not verify that a media file still exists. **Clear history** requires confirmation and clears all history records, including records hidden by filters, not downloaded files, the queue or `downloaded.txt`. **Refresh** reloads the local records while keeping the filters.
 
 History is stored locally in `history.json` in the active application data location. It includes the original links and paths, so treat the file as private. Installed and portable copies have separate history. Unreadable history is preserved; if needed, close Media M8, move the file to a backup location and restart. A history storage failure does not change the download outcome, but the failed history write may be missing from the record. Older logs are not imported.
 
