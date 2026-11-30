@@ -299,6 +299,33 @@ var tests = new (string Name, Action Run)[]
         Equal("Download could not be completed", FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", "[vk] fixture\nWARNING: " + error)).Title);
         Equal("Download could not be completed", FriendlyDownloadFailure.From(new InvalidOperationException("[vk] fixture\n" + error)).Title);
     }),
+    ("Recovery: bounded native HTTP and fragment retry pacing", () =>
+    {
+        var arguments = new List<string> { "--no-playlist" };
+        DownloadRecoveryPolicy.AddArguments(arguments);
+        Equal(true, arguments.SequenceEqual(new[]
+        {
+            "--no-playlist",
+            "--retries", "10",
+            "--fragment-retries", "10",
+            "--retry-sleep", "http:linear=1:5:1",
+            "--retry-sleep", "fragment:linear=1:5:1"
+        }));
+    }),
+    ("Recovery: final connection failure and permanent errors retain distinct guidance", () =>
+    {
+        foreach (var (details, expected) in new[]
+        {
+            ("ERROR: Connection reset", "Connection problem"),
+            ("ERROR: The read operation timed out", "Connection problem"),
+            ("ERROR: Private video", "This media is private"),
+            ("ERROR: login required", "Sign-in is required"),
+            ("ERROR: Unsupported URL", "This link is not supported"),
+            ("ERROR: No space left on device", "Not enough free space"),
+            ("ERROR: Unrecognized failure", "Download could not be completed")
+        })
+            Equal(expected, FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", details)).Title);
+    }),
     ("Failure: existing private, access, connection and disk messages remain", () =>
     {
         foreach (var (details, expected) in new[]
