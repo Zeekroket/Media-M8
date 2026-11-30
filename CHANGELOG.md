@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Search recorded download history by title or URL and filter by recorded outcome without changing stored records.
 - Add multiple newline-separated links through the Queue menu, using a single settings snapshot, validation and existing duplicate confirmation.
 - More specific failure diagnosis and actionable guidance based on terminal error evidence, with a generic fallback for conflicting or unknown causes.
 
