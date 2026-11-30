@@ -634,6 +634,7 @@ internal sealed class MainForm : Form
             (_, _) => CleanUpOldLogs()));
 
         var presetsMenu = new ToolStripMenuItem("&Presets");
+        var builtInPresets = new ToolStripMenuItem("Built-in presets");
 
         var mp3BestPreset = new ToolStripMenuItem(
             "MP3 — Best quality",
@@ -643,27 +644,28 @@ internal sealed class MainForm : Form
             "MP3 — 320 kbps",
             null,
             (_, _) => ApplyPreset(downloadAsMp3: true, quality: "320 kbps"));
-        var video1080Preset = new ToolStripMenuItem(
-            "Video — 1080p",
-            null,
-            (_, _) => ApplyPreset(downloadAsMp3: false, quality: "1080p"));
         var videoBestPreset = new ToolStripMenuItem(
             "Video — Best quality",
             null,
             (_, _) => ApplyPreset(downloadAsMp3: false, quality: "Best"));
+        var video1080Preset = new ToolStripMenuItem(
+            "Video — 1080p",
+            null,
+            (_, _) => ApplyPreset(downloadAsMp3: false, quality: "1080p"));
 
-        presetsMenu.DropDownItems.Add(mp3BestPreset);
-        presetsMenu.DropDownItems.Add(mp3320Preset);
-        presetsMenu.DropDownItems.Add(new ToolStripSeparator());
-        presetsMenu.DropDownItems.Add(video1080Preset);
-        presetsMenu.DropDownItems.Add(videoBestPreset);
-        presetsMenu.DropDownItems.Add(new ToolStripSeparator());
+        builtInPresets.DropDownItems.Add(mp3BestPreset);
+        builtInPresets.DropDownItems.Add(mp3320Preset);
+        builtInPresets.DropDownItems.Add(new ToolStripSeparator());
+        builtInPresets.DropDownItems.Add(videoBestPreset);
+        builtInPresets.DropDownItems.Add(video1080Preset);
 
         var customPresets = new ToolStripMenuItem("Custom presets");
         var removePresets = new ToolStripMenuItem("Remove custom preset");
         var savePreset = new ToolStripMenuItem("Save current as preset...", null,
             (_, _) => SaveCustomPreset());
+        presetsMenu.DropDownItems.Add(builtInPresets);
         presetsMenu.DropDownItems.Add(customPresets);
+        presetsMenu.DropDownItems.Add(new ToolStripSeparator());
         presetsMenu.DropDownItems.Add(savePreset);
         presetsMenu.DropDownItems.Add(removePresets);
         presetsMenu.DropDownOpening += (_, _) => RefreshCustomPresets(customPresets, removePresets, savePreset);
