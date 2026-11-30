@@ -11,6 +11,7 @@
     <Compile Include="../../src/MediaM8/AppSettings.cs" Link="Production/AppSettings.cs" />
     <Compile Include="../../src/MediaM8/DownloadProgress.cs" Link="Production/DownloadProgress.cs" />
     <Compile Include="../../src/MediaM8/DownloadQueue.cs" Link="Production/DownloadQueue.cs" />
+    <Compile Include="../../src/MediaM8/BulkLinkQueue.cs" Link="Production/BulkLinkQueue.cs" />
     <Compile Include="../../src/MediaM8/QueueStore.cs" Link="Production/QueueStore.cs" />
     <Compile Include="../../src/MediaM8/DownloadHistoryStore.cs" Link="Production/DownloadHistoryStore.cs" />
     <Compile Include="../../src/MediaM8/DownloadPresetStore.cs" Link="Production/DownloadPresetStore.cs" />

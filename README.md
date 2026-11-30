@@ -33,6 +33,7 @@ Media M8 currently includes:
 - Built-in presets for common MP3 and video choices, plus named custom presets
 - Clipboard link hint on window activation, with explicit Paste
 - Playlist preparation and sequential playlist downloading
+- Explicit multi-link entry through the Queue menu, using the current download settings
 - Persistent single-worker download queue; waiting and stopped items are retained locally and restored without starting downloads automatically
 - Queue window with Pending / Downloading / Completed / With skips / Skipped / Failed / Stopped states
 - Remove pending, clear finished, retry failed/stopped items and reorder pending downloads
