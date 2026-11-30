@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Document release quality gate mapping and dependency evidence requirements; no application behavior change.
+
 ## [0.4.0]
 
 ### Added
