@@ -671,6 +671,10 @@ internal sealed class MainForm : Form
             null,
             (_, _) => OpenQueueWindow());
         queueMenu.DropDownItems.Add(openQueueItem);
+        var addMultipleLinks = new ToolStripMenuItem("Add multiple links...");
+        addMultipleLinks.Click += async (_, _) => await AddMultipleLinksAsync();
+        queueMenu.DropDownItems.Add(addMultipleLinks);
+        queueMenu.DropDownOpening += (_, _) => addMultipleLinks.Enabled = !_isBusy && !_exitRequested;
         queueMenu.DropDownItems.Add(new ToolStripMenuItem("Download History", null,
             (_, _) => OpenHistoryWindow()));
 
@@ -1989,6 +1993,81 @@ internal sealed class MainForm : Form
             _status.Text =
                 $"Queue paused · {_downloadQueue.PendingCount} waiting.";
         }
+    }
+
+    private async Task AddMultipleLinksAsync()
+    {
+        if (_isBusy || _exitRequested)
+            return;
+
+        var folder = _txtFolder.Text.Trim();
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            AppMessageBox.Show(this, "Choose an output folder first.",
+                AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        // Capture the settings once; the user's existing single-link input,
+        // preview and selected options are not changed by this workflow.
+        var settings = new DownloadRequest(
+            string.Empty, string.Empty, folder,
+            _chkPlaylist.Checked, _chkArchive.Checked, _chkOpenFolder.Checked,
+            _radioMp3.Checked,
+            _cmbAudioQuality.SelectedItem?.ToString() ?? "Best (VBR 0)",
+            _cmbVideoQuality.SelectedItem?.ToString() ?? "480p");
+
+        using var dialog = new BulkLinkDialog(settings);
+        if (dialog.ShowDialog(this) != DialogResult.OK || !dialog.Input.CanAdd || _exitRequested)
+            return;
+
+        try
+        {
+            DestinationFolder.Validate(settings.Folder, createIfMissing: true);
+        }
+        catch (DestinationFolderException ex)
+        {
+            var failure = FriendlyDownloadFailure.From(ex);
+            _logger.Write($"Destination validation failed: {ex}", "ERROR");
+            FriendlyErrorDialog.Show(this, failure, ex.ToString(), _logger.LogFilePath);
+            return;
+        }
+
+        if (!_queueWorkerRunning && !await EnsureFirstRunSetupAsync())
+            return;
+        if (_exitRequested || IsDisposed || Disposing)
+            return;
+
+        var wasRunning = _queueWorkerRunning;
+        var result = BulkLinkQueue.Add(_downloadQueue, dialog.Input, settings,
+            duplicate => QueueDuplicateDialog.Confirm(this, duplicate));
+
+        if (result.Accepted.Count > 0)
+        {
+            if (!wasRunning)
+                _txtLog.Clear();
+
+            foreach (var item in result.Accepted)
+                AddUiLog($"Queued #{item.Id}: {item.Request.DisplayName}");
+        }
+
+        var summary = $"{result.Accepted.Count} added to queue · {result.Declined} duplicate(s) declined.";
+        AddUiLog(summary);
+        UpdateQueueButtonText();
+        if (_exitRequested || IsDisposed || Disposing)
+            return;
+
+        AppMessageBox.Show(this, summary, "Add multiple links",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+        if (_exitRequested || IsDisposed || Disposing)
+            return;
+        if (_downloadQueue.IsPaused)
+            _status.Text = $"Queue paused · {_downloadQueue.PendingCount} waiting.";
+        else if (!_queueWorkerRunning && result.Accepted.Count > 0)
+            await ProcessDownloadQueueAsync();
+        else if (_queueWorkerRunning)
+            _status.Text = $"Added to queue · {_downloadQueue.PendingCount} waiting.";
     }
 
     private string GetCurrentQueueDisplayName(string url)

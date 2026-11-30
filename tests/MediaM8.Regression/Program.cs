@@ -20,6 +20,95 @@ if (args is ["--playlist-fixture-wait", var readyPath])
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Bulk links: trim, ignore empty lines and preserve input order", () =>
+    {
+        var input = BulkLinkQueue.Parse(" \r\n https://example.invalid/a \r\n\nhttp://example.invalid/b\nhttps://example.invalid/a\r");
+        Equal(true, input.CanAdd);
+        Equal("https://example.invalid/a|http://example.invalid/b|https://example.invalid/a", string.Join("|", input.Links));
+        Equal(0, input.InvalidLines.Count);
+    }),
+    ("Bulk links: invalid line numbers and empty input", () =>
+    {
+        var input = BulkLinkQueue.Parse("\nhttps://example.invalid/a\nnot a link\nftp://example.invalid/a\n\nhttps://example.invalid/b extra\nhttps://example.invalid/c");
+        Equal(false, input.CanAdd);
+        Equal("3,4,6", string.Join(",", input.InvalidLines));
+        Equal(2, input.Links.Count);
+        Equal(false, BulkLinkQueue.Parse(" \r\n\t").CanAdd);
+        Equal(false, BulkLinkQueue.Parse("https://example.invalid\\path").CanAdd);
+        Equal(false, BulkLinkQueue.Parse("https://").CanAdd);
+    }),
+    ("Bulk links: invalid input never mutates queue or prompts for duplicates", () =>
+    {
+        var q = new DownloadQueueModel();
+        var original = q.Enqueue(Request("a"));
+        var changes = 0;
+        q.Changed += (_, _) => changes++;
+        Throws<ArgumentException>(() => BulkLinkQueue.Add(q,
+            BulkLinkQueue.Parse("https://example.invalid/a\ninvalid"), Request("snapshot"),
+            _ => throw new Exception("Unexpected confirmation")));
+        Throws<ArgumentException>(() => BulkLinkQueue.Add(q,
+            BulkLinkQueue.Parse(" "), Request("snapshot"), _ => true));
+        Equal(1, q.Items.Count);
+        Equal(original, q.Items[0]);
+        Equal(0, changes);
+    }),
+    ("Bulk links: snapshot settings and append order while paused", () =>
+    {
+        var q = new DownloadQueueModel();
+        var existing = q.Enqueue(Request("first"));
+        q.SetPaused(true);
+        var snapshot = Request("snapshot") with { DownloadAsMp3 = false, VideoQuality = "1080p",
+            DownloadPlaylist = true, SkipPreviouslyDownloaded = false, OpenFolderWhenFinished = true };
+        var result = BulkLinkQueue.Add(q, BulkLinkQueue.Parse("https://example.invalid/b\nhttps://example.invalid/c"),
+            snapshot, _ => throw new Exception("Unexpected duplicate"));
+        Equal(2, result.Accepted.Count);
+        Equal(0, result.Declined);
+        Equal(true, q.IsPaused);
+        Equal(existing, q.Items[0]);
+        Equal(snapshot with { Url = "https://example.invalid/b", DisplayName = "https://example.invalid/b" }, q.Items[1].Request);
+        Equal(snapshot with { Url = "https://example.invalid/c", DisplayName = "https://example.invalid/c" }, q.Items[2].Request);
+        Equal(DownloadQueueState.Pending, q.Items[2].State);
+    }),
+    ("Bulk links: pending, active and intra-batch duplicates use existing confirmation", () =>
+    {
+        var q = new DownloadQueueModel();
+        var active = q.Enqueue(Request("active"));
+        q.SetState(active, DownloadQueueState.Downloading);
+        var pending = q.Enqueue(Request("pending"));
+        var confirmations = new List<int>();
+        var result = BulkLinkQueue.Add(q, BulkLinkQueue.Parse(
+            "https://example.invalid/active\nhttps://example.invalid/pending\nhttps://example.invalid/new\nhttps://example.invalid/new"),
+            Request("snapshot"), duplicate =>
+            {
+                confirmations.Add(duplicate.Id);
+                return duplicate.Id == pending.Id;
+            });
+        Equal(2, result.Accepted.Count);
+        Equal(2, result.Declined);
+        Equal("1,2,4", string.Join(",", confirmations));
+        Equal("https://example.invalid/pending", result.Accepted[0].Request.Url);
+        Equal("https://example.invalid/new", result.Accepted[1].Request.Url);
+        Equal(active, q.Items[0]);
+        Equal(DownloadQueueState.Downloading, active.State);
+        Equal(false, q.IsPaused);
+    }),
+    ("Bulk links: terminal entries do not cause duplicate prompts and all declined is non-destructive", () =>
+    {
+        var q = new DownloadQueueModel();
+        var finished = q.Enqueue(Request("a"));
+        q.SetState(finished, DownloadQueueState.Completed);
+        var first = BulkLinkQueue.Add(q, BulkLinkQueue.Parse("https://example.invalid/a"),
+            Request("snapshot"), _ => throw new Exception("Unexpected confirmation"));
+        Equal(1, first.Accepted.Count);
+        var changes = 0;
+        q.Changed += (_, _) => changes++;
+        var second = BulkLinkQueue.Add(q, BulkLinkQueue.Parse("https://example.invalid/a\nhttps://example.invalid/a"),
+            Request("snapshot"), _ => false);
+        Equal(0, second.Accepted.Count);
+        Equal(2, second.Declined);
+        Equal(2, q.Items.Count);
+        Equal(0, changes);
+    }),
     ("Recovery: bounded native retry options and no silent fragment skipping", () =>
     {
         var arguments = new List<string>();

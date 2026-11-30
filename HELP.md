@@ -82,6 +82,8 @@ If an equivalent request is already waiting or downloading, Media M8 asks before
 
 Media M8 downloads exactly one queue item at a time and automatically starts the next waiting item when the current one finishes.
 
+Choose **Queue → Add multiple links...** to add several links at once. The dialog shows the current format, quality, Save to folder, playlist, archive and open-folder options; these apply to every link. Paste or type one HTTP or HTTPS link per line. Empty lines are ignored, and invalid line numbers must be corrected before anything is added. Click **Add to queue** explicitly; Cancel adds nothing. Duplicate requests use the same confirmation as single links, including duplicates within the batch. The summary reports accepted links and declined duplicates. Existing single-link input is kept. An idle unpaused queue starts normally, a paused queue stays paused, and an active queue continues with one worker.
+
 Open **Queue → Open Queue** to see the queue. The queue window shows each item as Pending, Downloading, Completed, With skips, Skipped, Failed or Stopped.
 
 From the queue window you can:
