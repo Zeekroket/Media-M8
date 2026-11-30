@@ -2271,7 +2271,8 @@ internal sealed class MainForm : Form
                         "The download process failed.",
                         $"yt-dlp exited with code {result.ExitCode}." +
                         Environment.NewLine +
-                        result.TechnicalDetails);
+                        result.TechnicalDetails,
+                        diagnosis: result.Diagnosis);
                 }
 
                 itemResults.Record(result.ArchiveOnly, result.ArchiveSkipCount);
@@ -2500,6 +2501,7 @@ internal sealed class MainForm : Form
         var recentOutput = new Queue<string>();
         var tracker = new ArchiveSkipTracker();
         var recoveryEvidence = new NetworkRecoveryEvidence();
+        var failureEvidence = new DownloadFailureEvidence();
         var outputLock = new object();
 
         void CaptureOutput(string line, bool standardError)
@@ -2508,6 +2510,7 @@ internal sealed class MainForm : Form
             {
                 if (archiveEnabled) tracker.Observe(line);
                 recoveryEvidence.Observe(line, standardError);
+                failureEvidence.Observe(line, standardError);
                 if (line.StartsWith(DownloadProgressParser.Marker, StringComparison.Ordinal))
                 {
                     return;
@@ -2592,7 +2595,8 @@ internal sealed class MainForm : Form
                     technicalDetails,
                     tracker.IsArchiveOnly(archiveEnabled, process.ExitCode),
                     archiveEnabled && process.ExitCode == 0 ? tracker.ArchiveSkipCount : 0,
-                    process.ExitCode != 0 && recoveryEvidence.CanRetry && tracker.ArchiveSkipCount == 0);
+                    process.ExitCode != 0 && recoveryEvidence.CanRetry && tracker.ArchiveSkipCount == 0,
+                    process.ExitCode != 0 ? failureEvidence.Diagnosis : null);
             }
         }
         finally
