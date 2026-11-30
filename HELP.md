@@ -185,12 +185,14 @@ A listed site can temporarily stop working when that website changes. Some sites
 - **Clean up old logs...** — explicitly previews recognized `MediaM8-yyyyMMdd-HHmmss.log` files in the active logs folder whose last modification is more than 30 days old. Confirm permanent removal of the displayed candidate count (default No). Only those candidates are rechecked and may be deleted. Current, active/locked, changed, linked or unrelated files and directories are preserved; directory links are refused, not traversed. The result reports removed, skipped and failed candidates separately from entries not selected and inspection failures. Installed and portable logs stay separate. No automatic retention or deletion of other application data.
 
 **Presets**
+
+Choose **Presets → Built-in presets** for these options, in menu order:
 - **MP3 — Best quality**
 - **MP3 — 320 kbps**
-- **Video — 1080p**
 - **Video — Best quality**
+- **Video — 1080p**
 
-Choose **Presets → Built-in presets** for MP3 — Best quality, MP3 — 320 kbps, Video — Best quality or Video — 1080p. Built-in and custom presets have separate submenus, followed by the save and remove actions.
+Built-in and custom presets have separate submenus, followed by the save and remove actions.
 
 Choosing a preset only updates the existing download type and quality controls. You can still change those controls manually afterwards. Applying a preset never starts a download.
 
