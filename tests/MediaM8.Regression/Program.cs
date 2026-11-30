@@ -157,6 +157,37 @@ var tests = new (string Name, Action Run)[]
         Equal("unrelated replacement", File.ReadAllText(replacement));
         Equal("old", File.ReadAllText(Path.Combine(root, "old-logs", name)));
     })),
+    ("Log cleanup: directory junctions are not followed", () => WithQueueFile(path =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var root = Path.GetDirectoryName(path)!;
+        var logs = Directory.CreateDirectory(Path.Combine(root, "logs")).FullName;
+        var outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        var target = Path.Combine(outside, "MediaM8-20261001-010000.log");
+        File.WriteAllText(target, "outside");
+        File.SetLastWriteTimeUtc(target, now.AddDays(-40));
+        var junction = Path.Combine(logs, "MediaM8-20261001-020000.log");
+        // NTFS directory junctions do not require symbolic-link privileges.
+        using (var process = Process.Start(new ProcessStartInfo("cmd.exe",
+            $"/d /c mklink /J \"{junction}\" \"{outside}\"") { UseShellExecute = false, CreateNoWindow = true })
+            ?? throw new Exception("Could not start junction fixture."))
+        {
+            process.WaitForExit();
+            Equal(0, process.ExitCode);
+        }
+        try
+        {
+            Equal(true, (File.GetAttributes(junction) & FileAttributes.ReparsePoint) != 0);
+            var plan = SessionLogCleanup.Preview(logs, Path.Combine(logs, "current.log"), now);
+            Equal(0, plan.Candidates.Count);
+            Equal(1, plan.NotSelected);
+            Equal(0, plan.InspectionFailures.Count);
+            Throws<IOException>(() => SessionLogCleanup.Preview(junction, Path.Combine(junction, "current.log"), now));
+            Equal("outside", File.ReadAllText(target));
+        }
+        finally { Directory.Delete(junction, recursive: false); }
+    })),
     ("History CSV: stable columns, UTC timestamp, formats and historical outcome", () =>
     {
         var date = new DateTimeOffset(2026, 11, 30, 13, 30, 0, TimeSpan.FromHours(1));
