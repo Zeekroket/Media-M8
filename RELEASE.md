@@ -47,3 +47,7 @@ Use isolated authorized test installations and disposable data. Do not replace p
 - [ ] Record unresolved issues and any blocked tests; keep the roadmap release gate open until verified.
 
 If the published release is needed to exercise the live upgrade check, perform the local package and installation gates first and explicitly record the remaining post-publication checks. Never label blocked or unrun tests as passed.
+
+## 5. Release evidence and dependency review
+
+Use [release and dependency alignment](RELEASE-ALIGNMENT.md) to record QG-01–09 against the intended release commit and actual distribution artifacts. Capture resolved dependencies (including runtime and fetched tools), artifact-specific licenses/notices and provenance, security/privacy checks, accessibility and actual output verification. Record each gate as Passed, Failed, Blocked, Not run or Not applicable with rationale/evidence; distinguish local, CI and manual results. Preserve existing checklist and explicitly approved deferrals; do not infer acceptance or silently extend exceptions. Review outstanding items with the maintainer before the release decision.
