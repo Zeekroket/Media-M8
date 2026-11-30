@@ -53,24 +53,28 @@ internal sealed class BulkLinkDialog : Form
         _links.AccessibleName = "Links, one per line";
         _links.TabIndex = 2;
 
-        var validation = new Label
+        var validation = new TextBox
         {
             Bounds = new Rectangle(20, 377, 560, 42),
-            AccessibleName = "Link validation"
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            AccessibleName = "Link validation",
+            TabIndex = 3
         };
         var add = new Button
         {
             Text = "Add to queue",
             Bounds = new Rectangle(355, 422, 130, 32),
             Enabled = false,
-            TabIndex = 3
+            TabIndex = 4
         };
         var cancel = new Button
         {
             Text = "Cancel",
             DialogResult = DialogResult.Cancel,
             Bounds = new Rectangle(495, 422, 85, 32),
-            TabIndex = 4
+            TabIndex = 5
         };
 
         void RefreshValidation()
@@ -79,9 +83,8 @@ internal sealed class BulkLinkDialog : Form
             add.Enabled = Input.CanAdd;
             if (Input.InvalidLines.Count > 0)
             {
-                var lines = string.Join(", ", Input.InvalidLines.Take(8));
-                var remaining = Input.InvalidLines.Count > 8 ? ", ..." : string.Empty;
-                validation.Text = $"{Input.InvalidLines.Count} invalid line(s): {lines}{remaining}.\nCorrect these before adding. {Input.Links.Count} valid link(s).";
+                var lines = string.Join(", ", Input.InvalidLines);
+                validation.Text = $"{Input.InvalidLines.Count} invalid line(s). Correct these before adding. {Input.Links.Count} valid link(s).\r\nLines: {lines}.";
             }
             else
                 validation.Text = Input.Links.Count == 0

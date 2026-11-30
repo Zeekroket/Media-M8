@@ -80,6 +80,7 @@ internal sealed class MainForm : Form
     private DownloadHistoryWindow? _historyWindow;
     private DownloadQueueItem? _activeQueueItem;
     private bool _queueWorkerRunning;
+    private bool _bulkAdding;
     private bool _exitRequested;
     private bool _exitPromptOpen;
     private bool _stopRequested;
@@ -674,7 +675,7 @@ internal sealed class MainForm : Form
         var addMultipleLinks = new ToolStripMenuItem("Add multiple links...");
         addMultipleLinks.Click += async (_, _) => await AddMultipleLinksAsync();
         queueMenu.DropDownItems.Add(addMultipleLinks);
-        queueMenu.DropDownOpening += (_, _) => addMultipleLinks.Enabled = !_isBusy && !_exitRequested;
+        queueMenu.DropDownOpening += (_, _) => addMultipleLinks.Enabled = !_isBusy && !_bulkAdding && !_exitRequested;
         queueMenu.DropDownItems.Add(new ToolStripMenuItem("Download History", null,
             (_, _) => OpenHistoryWindow()));
 
@@ -1372,7 +1373,7 @@ internal sealed class MainForm : Form
 
     private async Task ShowAvailableUpdateAsync(UpdateCheckResult result)
     {
-        if (_applicationUpdateInProgress ||
+        if (_applicationUpdateInProgress || _bulkAdding ||
             result.LatestVersion is not { } version ||
             string.IsNullOrWhiteSpace(result.ReleaseUrl))
         {
@@ -1385,7 +1386,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        if (_isBusy || _queueWorkerRunning ||
+        if (_isBusy || _queueWorkerRunning || _bulkAdding ||
             (_downloadQueue.PendingCount > 0 && !_downloadQueue.IsPaused) ||
             !_queueSaved)
         {
@@ -1997,7 +1998,7 @@ internal sealed class MainForm : Form
 
     private async Task AddMultipleLinksAsync()
     {
-        if (_isBusy || _exitRequested)
+        if (_isBusy || _bulkAdding || _exitRequested)
             return;
 
         var folder = _txtFolder.Text.Trim();
@@ -2020,7 +2021,7 @@ internal sealed class MainForm : Form
         BulkLinkInput input;
         using (var dialog = new BulkLinkDialog(settings))
         {
-            if (dialog.ShowDialog(this) != DialogResult.OK || !dialog.Input.CanAdd || _exitRequested)
+            if (dialog.ShowDialog(this) != DialogResult.OK || !dialog.Input.CanAdd || _isBusy || _exitRequested)
                 return;
             input = dialog.Input;
         }
@@ -2043,36 +2044,49 @@ internal sealed class MainForm : Form
             return;
 
         var wasRunning = _queueWorkerRunning;
-        var result = BulkLinkQueue.Add(_downloadQueue, input, settings,
-            (duplicate, index) => QueueDuplicateDialog.Confirm(this, duplicate,
-                $"Link {index} of {input.Links.Count}:\n{duplicate.Request.Url}\n\n"));
-
-        if (result.Accepted.Count > 0)
+        var acceptedCount = 0;
+        _bulkAdding = true;
+        try
         {
-            if (!wasRunning)
-                _txtLog.Clear();
+            // Modal duplicate prompts pump the UI message loop. Let the active
+            // item finish, but hold the next-item boundary until the entire
+            // batch is reviewed. Do not change the user's queue pause state.
+            var result = BulkLinkQueue.Add(_downloadQueue, input, settings,
+                (duplicate, index) => QueueDuplicateDialog.Confirm(this, duplicate,
+                    $"Link {index} of {input.Links.Count}:\n{duplicate.Request.Url}\n\n"));
+            acceptedCount = result.Accepted.Count;
 
-            foreach (var item in result.Accepted)
-                AddUiLog($"Queued #{item.Id}: {item.Request.DisplayName}");
+            if (acceptedCount > 0)
+            {
+                if (!wasRunning)
+                    _txtLog.Clear();
+
+                foreach (var item in result.Accepted)
+                    AddUiLog($"Queued #{item.Id}: {item.Request.DisplayName}");
+            }
+
+            var summary = $"{acceptedCount} added to queue · {result.Declined} duplicate(s) declined.";
+            AddUiLog(summary);
+            UpdateQueueButtonText();
+            if (!_exitRequested && !IsDisposed && !Disposing)
+                AppMessageBox.Show(this, summary, "Add multiple links",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-
-        var summary = $"{result.Accepted.Count} added to queue · {result.Declined} duplicate(s) declined.";
-        AddUiLog(summary);
-        UpdateQueueButtonText();
-        if (_exitRequested || IsDisposed || Disposing)
-            return;
-
-        AppMessageBox.Show(this, summary, "Add multiple links",
-            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        finally
+        {
+            _bulkAdding = false;
+        }
 
         if (_exitRequested || IsDisposed || Disposing)
             return;
         if (_downloadQueue.IsPaused)
-            _status.Text = $"Queue paused · {_downloadQueue.PendingCount} waiting.";
-        else if (!_queueWorkerRunning && result.Accepted.Count > 0)
+        {
+            if (!_queueWorkerRunning)
+                _status.Text = $"Queue paused · {_downloadQueue.PendingCount} waiting.";
+        }
+        else if (!_queueWorkerRunning && (acceptedCount > 0 || wasRunning) &&
+                 _downloadQueue.PendingCount > 0)
             await ProcessDownloadQueueAsync();
-        else if (_queueWorkerRunning)
-            _status.Text = $"Added to queue · {_downloadQueue.PendingCount} waiting.";
     }
 
     private string GetCurrentQueueDisplayName(string url)
@@ -2095,7 +2109,7 @@ internal sealed class MainForm : Form
 
     private async Task ProcessDownloadQueueAsync()
     {
-        if (_queueWorkerRunning || _exitRequested)
+        if (_queueWorkerRunning || _exitRequested || _bulkAdding)
         {
             return;
         }
@@ -2121,7 +2135,7 @@ internal sealed class MainForm : Form
 
         try
         {
-            while (!_exitRequested && !_downloadQueue.IsPaused &&
+            while (!_exitRequested && !_bulkAdding && !_downloadQueue.IsPaused &&
                    _downloadQueue.GetNextPending() is { } queueItem)
             {
                 _activeQueueItem = queueItem;
@@ -2186,6 +2200,10 @@ internal sealed class MainForm : Form
                 // Finish the worker and its process cleanup before closing.
                 _status.Text = "Closing Media M8...";
                 BeginInvoke((Action)Close);
+            }
+            else if (_bulkAdding && _downloadQueue.PendingCount > 0)
+            {
+                _status.Text = "Adding links to queue...";
             }
             else if (_downloadQueue.IsPaused &&
                 _downloadQueue.PendingCount > 0)
@@ -3181,7 +3199,7 @@ internal sealed class MainForm : Form
 
     private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
     {
-        if ((_setupInProgress || _applicationUpdateInProgress) && e.CloseReason == CloseReason.UserClosing)
+        if ((_setupInProgress || _applicationUpdateInProgress || _bulkAdding) && e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
             return;
