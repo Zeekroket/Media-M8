@@ -119,3 +119,26 @@ internal sealed class DownloadHistoryStore
         "If the file is unreadable, close Media M8 and move it to a backup location before reopening.\n\n" +
         _path + "\n\n" + ex.Message;
 }
+
+internal static class DownloadHistoryFilter
+{
+    public static IReadOnlyList<DownloadQueueState> Outcomes { get; } =
+        Array.AsReadOnly(new[] { DownloadQueueState.Completed, DownloadQueueState.CompletedWithSkips,
+            DownloadQueueState.Skipped, DownloadQueueState.Failed, DownloadQueueState.Stopped });
+
+    // Search only recorded title and URL. Do not fetch metadata, mutate the
+    // input or collapse separate attempts. For equal timestamps, latest
+    // appended record comes first, matching the original history window.
+    public static DownloadHistoryEntry[] Apply(IEnumerable<DownloadHistoryEntry> entries,
+        string search, DownloadQueueState? outcome)
+    {
+        var query = search.Trim();
+        return entries.Reverse()
+            .Where(entry => (!outcome.HasValue || entry.State == outcome.Value) &&
+                (query.Length == 0 ||
+                 entry.Request.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 entry.Request.Url.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(entry => entry.RecordedAtUtc)
+            .ToArray();
+    }
+}
