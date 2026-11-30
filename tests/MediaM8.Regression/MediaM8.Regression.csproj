@@ -18,6 +18,7 @@
     <Compile Include="../../src/MediaM8/ClipboardLinkDetection.cs" Link="Production/ClipboardLinkDetection.cs" />
     <Compile Include="../../src/MediaM8/ExitConfirmation.cs" Link="Production/ExitConfirmation.cs" />
     <Compile Include="../../src/MediaM8/DownloadFailure.cs" Link="Production/DownloadFailure.cs" />
+    <Compile Include="../../src/MediaM8/DownloadRecoveryPolicy.cs" Link="Production/DownloadRecoveryPolicy.cs" />
     <Compile Include="../../src/MediaM8/DestinationFolder.cs" Link="Production/DestinationFolder.cs" />
     <Compile Include="../../src/MediaM8/PlaylistProcessRunner.cs" Link="Production/PlaylistProcessRunner.cs" />
     <Compile Include="../../src/MediaM8/ArchiveSkipTracker.cs" Link="Production/ArchiveSkipTracker.cs" />
