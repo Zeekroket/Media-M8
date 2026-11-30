@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- More specific failure diagnosis and actionable guidance based on terminal error evidence, with a generic fallback for conflicting or unknown causes.
+
 - One cancellable recovery attempt for a recognized transient network failure, with bounded native retries and failure instead of silently skipped unavailable fragments.
 
 ### Changed
