@@ -2017,9 +2017,13 @@ internal sealed class MainForm : Form
             _cmbAudioQuality.SelectedItem?.ToString() ?? "Best (VBR 0)",
             _cmbVideoQuality.SelectedItem?.ToString() ?? "480p");
 
-        using var dialog = new BulkLinkDialog(settings);
-        if (dialog.ShowDialog(this) != DialogResult.OK || !dialog.Input.CanAdd || _exitRequested)
-            return;
+        BulkLinkInput input;
+        using (var dialog = new BulkLinkDialog(settings))
+        {
+            if (dialog.ShowDialog(this) != DialogResult.OK || !dialog.Input.CanAdd || _exitRequested)
+                return;
+            input = dialog.Input;
+        }
 
         try
         {
@@ -2039,8 +2043,9 @@ internal sealed class MainForm : Form
             return;
 
         var wasRunning = _queueWorkerRunning;
-        var result = BulkLinkQueue.Add(_downloadQueue, dialog.Input, settings,
-            duplicate => QueueDuplicateDialog.Confirm(this, duplicate));
+        var result = BulkLinkQueue.Add(_downloadQueue, input, settings,
+            (duplicate, index) => QueueDuplicateDialog.Confirm(this, duplicate,
+                $"Link {index} of {input.Links.Count}:\n{duplicate.Request.Url}\n\n"));
 
         if (result.Accepted.Count > 0)
         {

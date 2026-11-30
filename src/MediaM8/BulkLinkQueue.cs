@@ -32,7 +32,7 @@ internal static class BulkLinkQueue
     }
 
     public static BulkEnqueueResult Add(DownloadQueueModel queue, BulkLinkInput input,
-        DownloadRequest settings, Func<DownloadQueueItem, bool> confirmDuplicate)
+        DownloadRequest settings, Func<DownloadQueueItem, int, bool> confirmDuplicate)
     {
         // Validate the entire input before any mutation or duplicate prompt.
         if (!input.CanAdd || input.Links.Any(link => !ClipboardLinkDetection.IsPlausibleWebLink(link)))
@@ -40,12 +40,13 @@ internal static class BulkLinkQueue
 
         var accepted = new List<DownloadQueueItem>();
         var declined = 0;
-        foreach (var link in input.Links)
+        for (var index = 0; index < input.Links.Count; index++)
         {
+            var link = input.Links[index];
             // The main form's preview title belongs only to its single link.
             // Each batch item uses its own URL until normal processing.
             var request = settings with { Url = link, DisplayName = link };
-            var item = queue.TryEnqueue(request, confirmDuplicate);
+            var item = queue.TryEnqueue(request, duplicate => confirmDuplicate(duplicate, index + 1));
             if (item is null)
                 declined++;
             else

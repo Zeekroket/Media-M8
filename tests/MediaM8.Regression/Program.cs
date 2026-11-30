@@ -45,9 +45,9 @@ var tests = new (string Name, Action Run)[]
         q.Changed += (_, _) => changes++;
         Throws<ArgumentException>(() => BulkLinkQueue.Add(q,
             BulkLinkQueue.Parse("https://example.invalid/a\ninvalid"), Request("snapshot"),
-            _ => throw new Exception("Unexpected confirmation")));
+            (_, _) => throw new Exception("Unexpected confirmation")));
         Throws<ArgumentException>(() => BulkLinkQueue.Add(q,
-            BulkLinkQueue.Parse(" "), Request("snapshot"), _ => true));
+            BulkLinkQueue.Parse(" "), Request("snapshot"), (_, _) => true));
         Equal(1, q.Items.Count);
         Equal(original, q.Items[0]);
         Equal(0, changes);
@@ -60,7 +60,7 @@ var tests = new (string Name, Action Run)[]
         var snapshot = Request("snapshot") with { DownloadAsMp3 = false, VideoQuality = "1080p",
             DownloadPlaylist = true, SkipPreviouslyDownloaded = false, OpenFolderWhenFinished = true };
         var result = BulkLinkQueue.Add(q, BulkLinkQueue.Parse("https://example.invalid/b\nhttps://example.invalid/c"),
-            snapshot, _ => throw new Exception("Unexpected duplicate"));
+            snapshot, (_, _) => throw new Exception("Unexpected duplicate"));
         Equal(2, result.Accepted.Count);
         Equal(0, result.Declined);
         Equal(true, q.IsPaused);
@@ -76,16 +76,19 @@ var tests = new (string Name, Action Run)[]
         q.SetState(active, DownloadQueueState.Downloading);
         var pending = q.Enqueue(Request("pending"));
         var confirmations = new List<int>();
+        var positions = new List<int>();
         var result = BulkLinkQueue.Add(q, BulkLinkQueue.Parse(
             "https://example.invalid/active\nhttps://example.invalid/pending\nhttps://example.invalid/new\nhttps://example.invalid/new"),
-            Request("snapshot"), duplicate =>
+            Request("snapshot"), (duplicate, position) =>
             {
                 confirmations.Add(duplicate.Id);
+                positions.Add(position);
                 return duplicate.Id == pending.Id;
             });
         Equal(2, result.Accepted.Count);
         Equal(2, result.Declined);
         Equal("1,2,4", string.Join(",", confirmations));
+        Equal("1,2,4", string.Join(",", positions));
         Equal("https://example.invalid/pending", result.Accepted[0].Request.Url);
         Equal("https://example.invalid/new", result.Accepted[1].Request.Url);
         Equal(active, q.Items[0]);
@@ -98,12 +101,12 @@ var tests = new (string Name, Action Run)[]
         var finished = q.Enqueue(Request("a"));
         q.SetState(finished, DownloadQueueState.Completed);
         var first = BulkLinkQueue.Add(q, BulkLinkQueue.Parse("https://example.invalid/a"),
-            Request("snapshot"), _ => throw new Exception("Unexpected confirmation"));
+            Request("snapshot"), (_, _) => throw new Exception("Unexpected confirmation"));
         Equal(1, first.Accepted.Count);
         var changes = 0;
         q.Changed += (_, _) => changes++;
         var second = BulkLinkQueue.Add(q, BulkLinkQueue.Parse("https://example.invalid/a\nhttps://example.invalid/a"),
-            Request("snapshot"), _ => false);
+            Request("snapshot"), (_, _) => false);
         Equal(0, second.Accepted.Count);
         Equal(2, second.Declined);
         Equal(2, q.Items.Count);
