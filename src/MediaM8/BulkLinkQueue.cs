@@ -22,7 +22,7 @@ internal static class BulkLinkQueue
             if (value.Length == 0)
                 continue;
 
-            if (ClipboardLinkDetection.IsPlausibleWebLink(value))
+            if (IsSingleLink(value))
                 links.Add(value);
             else
                 invalid.Add(lineNumber);
@@ -31,11 +31,27 @@ internal static class BulkLinkQueue
         return new BulkLinkInput(links.AsReadOnly(), invalid.AsReadOnly());
     }
 
+    private static bool IsSingleLink(string value)
+    {
+        if (!ClipboardLinkDetection.IsPlausibleWebLink(value))
+            return false;
+
+        // A missing newline between pasted URLs can still produce a
+        // syntactically valid URI. Reject a second literal web scheme in
+        // the authority/path, but preserve legitimate nested URL query
+        // parameters and fragments. Never guess where to split a link.
+        var start = value.IndexOf("://", StringComparison.Ordinal) + 3;
+        var end = value.IndexOfAny(['?', '#'], start);
+        var path = end < 0 ? value[start..] : value[start..end];
+        return !path.Contains("https://", StringComparison.OrdinalIgnoreCase) &&
+               !path.Contains("http://", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static BulkEnqueueResult Add(DownloadQueueModel queue, BulkLinkInput input,
         DownloadRequest settings, Func<DownloadQueueItem, int, bool> confirmDuplicate)
     {
         // Validate the entire input before any mutation or duplicate prompt.
-        if (!input.CanAdd || input.Links.Any(link => !ClipboardLinkDetection.IsPlausibleWebLink(link)))
+        if (!input.CanAdd || input.Links.Any(link => !IsSingleLink(link)))
             throw new ArgumentException("Correct the invalid links before adding the batch.", nameof(input));
 
         var accepted = new List<DownloadQueueItem>();

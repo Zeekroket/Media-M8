@@ -37,6 +37,25 @@ var tests = new (string Name, Action Run)[]
         Equal(false, BulkLinkQueue.Parse("https://example.invalid\\path").CanAdd);
         Equal(false, BulkLinkQueue.Parse("https://").CanAdd);
     }),
+    ("Bulk links: reject concatenated web addresses without changing valid query URLs", () =>
+    {
+        var input = BulkLinkQueue.Parse("https://example.invalid/video-100https://example.invalid/video-200\nhttps://example.invalid/ok\nhttp://example.invalid/aHTTP://example.invalid/b");
+        Equal(false, input.CanAdd);
+        Equal("1,3", string.Join(",", input.InvalidLines));
+        var queue = new DownloadQueueModel();
+        Throws<ArgumentException>(() => BulkLinkQueue.Add(queue, input, Request("snapshot"), (_, _) => true));
+        Equal(0, queue.Items.Count);
+        foreach (var url in new[] {
+            "https://example.invalid/watch?next=https://example.invalid/video",
+            "https://example.invalid/watch#https://example.invalid/video",
+            "https://example.invalid/path/https%3A%2F%2Fexample.invalid"
+        })
+        {
+            var valid = BulkLinkQueue.Parse(url);
+            Equal(true, valid.CanAdd);
+            Equal(url, valid.Links[0]);
+        }
+    }),
     ("Bulk links: invalid input never mutates queue or prompts for duplicates", () =>
     {
         var q = new DownloadQueueModel();
