@@ -20,6 +20,78 @@ if (args is ["--playlist-fixture-wait", var readyPath])
 
 var tests = new (string Name, Action Run)[]
 {
+    ("History filter: case-insensitive trimmed title or URL search only", () =>
+    {
+        var date = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var title = new DownloadHistoryEntry(date, Request("a") with { DisplayName = "Mainzel Royal" }, DownloadQueueState.Completed, null);
+        var url = new DownloadHistoryEntry(date, Request("MAINZEL-athletik") with { DisplayName = "Sport" }, DownloadQueueState.Failed, null);
+        var other = new DownloadHistoryEntry(date, Request("b") with { Folder = "mainzel", DisplayName = "Other" }, DownloadQueueState.Stopped, "mainzel");
+        var result = DownloadHistoryFilter.Apply([title, url, other], "  MAINZEL  ", null);
+        Equal(2, result.Length);
+        Equal(url, result[0]);
+        Equal(title, result[1]);
+        Equal(1, DownloadHistoryFilter.Apply([title, url, other], "royal", null).Length);
+        Equal(0, DownloadHistoryFilter.Apply([title, url, other], "missing", null).Length);
+    }),
+    ("History filter: every recorded outcome stays distinct and combines with search", () =>
+    {
+        var date = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var outcomes = new[] { DownloadQueueState.Completed, DownloadQueueState.CompletedWithSkips,
+            DownloadQueueState.Skipped, DownloadQueueState.Failed, DownloadQueueState.Stopped };
+        Equal(string.Join(",", outcomes), string.Join(",", DownloadHistoryFilter.Outcomes));
+        var entries = outcomes.Select(state => new DownloadHistoryEntry(date, Request("match"), state, null)).ToArray();
+        foreach (var state in outcomes)
+        {
+            var result = DownloadHistoryFilter.Apply(entries, "MATCH", state);
+            Equal(1, result.Length);
+            Equal(state, result[0].State);
+            Equal(0, DownloadHistoryFilter.Apply(entries, "absent", state).Length);
+        }
+        Equal(outcomes.Length, DownloadHistoryFilter.Apply(entries, "", null).Length);
+    }),
+    ("History filter: newest first, stable ties and repeated attempts", () =>
+    {
+        var date = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var early = new DownloadHistoryEntry(date, Request("same"), DownloadQueueState.Failed, null);
+        var latest = early with { RecordedAtUtc = date.AddMinutes(2), State = DownloadQueueState.Completed };
+        var tie = latest with { State = DownloadQueueState.Stopped };
+        var entries = new[] { latest, early, tie, tie };
+        var result = DownloadHistoryFilter.Apply(entries, "same", null);
+        Equal(4, result.Length);
+        Equal(tie, result[0]);
+        Equal(tie, result[1]);
+        Equal(latest, result[2]);
+        Equal(early, result[3]);
+        Equal(latest, entries[0]);
+        Equal(early, entries[1]);
+    }),
+    ("History filter: empty history, no match and reset", () =>
+    {
+        var entry = new DownloadHistoryEntry(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero),
+            Request("fixture"), DownloadQueueState.Completed, null);
+        Equal(0, DownloadHistoryFilter.Apply([], "", null).Length);
+        Equal(0, DownloadHistoryFilter.Apply([entry], "missing", null).Length);
+        Equal(0, DownloadHistoryFilter.Apply([entry], "", DownloadQueueState.Failed).Length);
+        Equal(entry, DownloadHistoryFilter.Apply([entry], " \t ", null).Single());
+    }),
+    ("History filter: stored records and bytes remain unchanged", () => WithQueueFile(path =>
+    {
+        var store = new DownloadHistoryStore(path);
+        var date = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var first = new DownloadHistoryEntry(date, Request("first"), DownloadQueueState.Completed, null);
+        var second = new DownloadHistoryEntry(date.AddMinutes(1), Request("second"), DownloadQueueState.Failed, "failure");
+        Equal<string?>(null, store.Record(first));
+        Equal<string?>(null, store.Record(second));
+        var bytes = File.ReadAllText(path);
+        Equal<string?>(null, store.Read(out var entries));
+        Equal(first, DownloadHistoryFilter.Apply(entries, "first", DownloadQueueState.Completed).Single());
+        Equal(0, DownloadHistoryFilter.Apply(entries, "missing", null).Length);
+        Equal(second, DownloadHistoryFilter.Apply(entries, "", null)[0]);
+        Equal(bytes, File.ReadAllText(path));
+        Equal<string?>(null, store.Read(out var unchanged));
+        Equal(first, unchanged[0]);
+        Equal(second, unchanged[1]);
+    })),
     ("Bulk links: trim, ignore empty lines and preserve input order", () =>
     {
         var input = BulkLinkQueue.Parse(" \r\n https://example.invalid/a \r\n\nhttp://example.invalid/b\nhttps://example.invalid/a\r");
