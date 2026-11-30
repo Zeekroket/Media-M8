@@ -469,6 +469,8 @@ var tests = new (string Name, Action Run)[]
         evidence.Observe("ERROR: HTTP Error 403: Forbidden", standardError: false);
         Equal(DownloadFailureKind.Unknown, evidence.Diagnosis);
         Equal("Download could not be completed", FriendlyDownloadFailure.From(new InvalidOperationException("timeout")).Title);
+        Equal("Download could not be completed", FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", "ERROR: Unknown timeout")).Title);
+        Equal("Connection problem", FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", "ERROR: unable to download webpage: operation timed out")).Title);
     }),
     ("Diagnosis: complete attempt evidence survives rolling output", () =>
     {
@@ -490,12 +492,31 @@ var tests = new (string Name, Action Run)[]
         Equal(DownloadFailureKind.Unknown, evidence.Diagnosis);
         var failure = FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", "ERROR: HTTP Error 403: Forbidden", diagnosis: evidence.Diagnosis));
         Equal("Download could not be completed", failure.Title);
+
+        var unpaired = new DownloadFailureEvidence();
+        unpaired.Observe("ERROR: HTTP Error 429: Too Many Requests", standardError: true);
+        unpaired.Observe("ERROR:", standardError: true);
+        unpaired.Observe("unexpected continuation", standardError: true);
+        Equal(DownloadFailureKind.Unknown, unpaired.Diagnosis);
     }),
     ("Diagnosis: local output error takes precedence over incidental network words", () =>
     {
         var error = "ERROR: Postprocessing: unable to open for writing: [Errno 13] Permission denied (timeout.mp3)";
         Equal("Cannot write to download folder", FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", error)).Title);
         Equal("Website refused access", FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", "ERROR: HTTP Error 403: Access denied")).Title);
+    }),
+    ("Diagnosis: recovery returns the final cause rather than initial network error", () =>
+    {
+        var attempts = 0;
+        var result = DownloadNetworkRecovery.RunAsync(
+            () => Task.FromResult(++attempts == 1
+                ? new DownloadProcessResult(1, "ERROR: connection reset", false, 0, true, DownloadFailureKind.Connection)
+                : new DownloadProcessResult(1, "ERROR: HTTP Error 403: Forbidden", false, 0, false, DownloadFailureKind.WebsiteDenied)),
+            (_, _) => Task.CompletedTask, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
+        var failure = FriendlyDownloadFailure.From(new DownloadFailureException("Failed.", result.TechnicalDetails, diagnosis: result.Diagnosis));
+        Equal(2, attempts);
+        Equal(1, result.ExitCode);
+        Equal("Website refused access", failure.Title);
     }),
     ("Diagnosis: preserve VK context without retaining extra raw log data", () =>
     {

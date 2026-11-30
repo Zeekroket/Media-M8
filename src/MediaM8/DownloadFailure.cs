@@ -43,12 +43,13 @@ internal sealed class DownloadFailureEvidence
     private bool _vkContext;
     private bool _vkError;
     private bool _pendingPrefix;
+    private bool _ambiguousPrefix;
 
     public DownloadFailureKind Diagnosis
     {
         get
         {
-            if (_pendingPrefix)
+            if (_pendingPrefix || _ambiguousPrefix)
                 return DownloadFailureKind.Unknown;
 
             var count = _kinds.Count;
@@ -87,6 +88,7 @@ internal sealed class DownloadFailureEvidence
                 Record(line);
                 return;
             }
+            _ambiguousPrefix = true;
         }
 
         if (line.Equals("ERROR:", StringComparison.OrdinalIgnoreCase))
@@ -184,10 +186,15 @@ internal sealed class DownloadFailureEvidence
             "ffmpeg exited with code", "ffmpeg exited with non-zero"))
             return DownloadFailureKind.PostProcessing;
 
-        if (ContainsAny(line, "timed out", "timeout", "connection reset", "connection refused",
-            "connection aborted", "temporary failure in name resolution", "name or service not known",
+        if (ContainsAny(line, "connection reset", "connection refused", "connection aborted",
+            "connection timed out", "read timed out", "read operation timed out",
+            "temporary failure in name resolution", "name or service not known",
             "no such host", "network is unreachable", "network is down",
-            "remote end closed connection without response", "getaddrinfo failed"))
+            "remote end closed connection without response", "getaddrinfo failed") ||
+            (ContainsAny(line, "unable to download webpage", "unable to download video data",
+                "unable to download api page", "unable to download json", "unable to download fragment",
+                "network error", "connection error", "[download] Got error:") &&
+             ContainsAny(line, "timed out", "timeout")))
             return DownloadFailureKind.Connection;
 
         return DownloadFailureKind.Unknown;
@@ -239,7 +246,7 @@ internal sealed record FriendlyDownloadFailure(
         DownloadFailureKind.Connection => new(
             "Connection problem",
             "Media M8 could not establish or keep a connection to the website.",
-            "Check your internet connection. Once it works, use Retry in the queue.",
+            "Check your internet connection. When it works, retry the download.",
             "Connection problem."),
         DownloadFailureKind.WebsiteDenied => new(
             "Website refused access",
