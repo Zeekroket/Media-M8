@@ -2385,6 +2385,8 @@ internal sealed class MainForm : Form
             "--no-quiet"
         };
 
+        DownloadRecoveryPolicy.AddArguments(arguments);
+
         if (IsYouTubeUrl(url))
         {
             arguments.Add("--extractor-args");
