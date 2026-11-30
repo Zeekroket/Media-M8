@@ -20,6 +20,160 @@ if (args is ["--playlist-fixture-wait", var readyPath])
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Recovery: bounded native retry options and no silent fragment skipping", () =>
+    {
+        var arguments = new List<string>();
+        DownloadNetworkRecovery.AddNativeOptions(arguments);
+        Equal("--retries|10|--fragment-retries|10|--extractor-retries|3|--abort-on-unavailable-fragments",
+            string.Join("|", arguments));
+    }),
+    ("Recovery: explicit transient terminal network errors", () =>
+    {
+        foreach (var line in new[] {
+            "ERROR: unable to download video data: [WinError 10054] Connection reset by peer",
+            "ERROR: [youtube] abc: Unable to download webpage: The read operation timed out",
+            "ERROR: unable to download video data: HTTP Error 503: Service Unavailable",
+            "ERROR: [download] Got error: network is unreachable" })
+        {
+            var evidence = new NetworkRecoveryEvidence();
+            evidence.Observe(line);
+            Equal(true, evidence.CanRetry);
+        }
+    }),
+    ("Recovery: permanent, ambiguous and unrelated messages do not retry", () =>
+    {
+        foreach (var line in new[] {
+            "[download] Destination: connection reset.mp3",
+            "WARNING: unable to download webpage: connection reset",
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+            "ERROR: unable to download video data: HTTP Error 429: Too Many Requests",
+            "ERROR: unable to download webpage: certificate verify failed",
+            "ERROR: unable to download webpage: no such host",
+            "ERROR: unable to download video data: permission denied (connection reset)",
+            "ERROR: [Errno 28] No space left on device",
+            "ERROR: Unsupported URL", "ERROR: Sign in to confirm your age",
+            "ERROR: 'NoneType' object has no attribute 'split'", "ERROR: unknown timeout" })
+        {
+            var evidence = new NetworkRecoveryEvidence();
+            evidence.Observe(line);
+            Equal(false, evidence.CanRetry);
+        }
+    }),
+    ("Recovery: mixed errors or post-processing prevent retry", () =>
+    {
+        const string network = "ERROR: unable to download video data: connection reset";
+        foreach (var blocker in new[] { "ERROR: Unknown fatal error",
+            DownloadProgressParser.Marker + "postprocess|{}", "[Merger] Merging formats",
+            "[ExtractAudio] Destination: output.mp3" })
+        {
+            var evidence = new NetworkRecoveryEvidence();
+            evidence.Observe(network);
+            evidence.Observe(blocker);
+            for (var i = 0; i < 40; i++) evidence.Observe("ordinary log line");
+            Equal(false, evidence.CanRetry);
+        }
+    }),
+    ("Recovery: one retry returns actual successful result", () =>
+    {
+        var attempts = 0;
+        var waits = 0;
+        var notices = 0;
+        var result = DownloadNetworkRecovery.RunAsync(
+            () => Task.FromResult(++attempts == 1
+                ? new DownloadProcessResult(1, "network", false, 0, true)
+                : new DownloadProcessResult(0, "done", false, 0)),
+            (delay, _) => { Equal(TimeSpan.FromSeconds(5), delay); waits++; return Task.CompletedTask; },
+            _ => notices++, CancellationToken.None).GetAwaiter().GetResult();
+        Equal(2, attempts);
+        Equal(1, waits);
+        Equal(1, notices);
+        Equal(0, result.ExitCode);
+        Equal("done", result.TechnicalDetails);
+    }),
+    ("Recovery: exhausted attempts preserve final cause and log initial diagnostics", () =>
+    {
+        var attempts = 0;
+        string? initialDetails = null;
+        var result = DownloadNetworkRecovery.RunAsync(
+            () => Task.FromResult(new DownloadProcessResult(1, $"attempt {++attempts}", false, 0, true)),
+            (_, _) => Task.CompletedTask, initial => initialDetails = initial.TechnicalDetails,
+            CancellationToken.None).GetAwaiter().GetResult();
+        Equal(2, attempts);
+        Equal(1, result.ExitCode);
+        Equal("attempt 1", initialDetails);
+        Equal("attempt 2", result.TechnicalDetails);
+    }),
+    ("Recovery: split stderr prefix and exhausted native retry evidence", () =>
+    {
+        var evidence = new NetworkRecoveryEvidence();
+        evidence.Observe("ERROR:");
+        Equal(false, evidence.CanRetry);
+        evidence.Observe("[download] Destination: file.mp3", standardError: false);
+        evidence.Observe("[download] Got error: The read operation timed out. Giving up after 10 retries");
+        Equal(true, evidence.CanRetry);
+
+        var standalone = new NetworkRecoveryEvidence();
+        standalone.Observe("[download] Got error: connection reset. Retrying (1/10)...");
+        Equal(false, standalone.CanRetry);
+        standalone.Observe("[download] Got error: connection reset. Giving up after 10 retries");
+        Equal(true, standalone.CanRetry);
+    }),
+    ("Recovery: unpaired prefix, stdout text and storage exceptions fail closed", () =>
+    {
+        var stdout = new NetworkRecoveryEvidence();
+        stdout.Observe("ERROR: unable to download video data: connection reset", standardError: false);
+        Equal(false, stdout.CanRetry);
+        var evidence = new NetworkRecoveryEvidence();
+        evidence.Observe("ERROR: unable to download video data: connection reset");
+        evidence.Observe("ERROR:");
+        Equal(false, evidence.CanRetry);
+        evidence.Observe("unexpected error");
+        Equal(false, evidence.CanRetry);
+        var storage = new NetworkRecoveryEvidence();
+        storage.Observe("ERROR: unable to download video data: connection reset");
+        storage.Observe("PermissionError: [Errno 13] Permission denied");
+        Equal(false, storage.CanRetry);
+    }),
+    ("Recovery: success, archive skip and permanent failure do not restart", () =>
+    {
+        foreach (var initial in new[] { new DownloadProcessResult(0, "done", false, 0),
+            new DownloadProcessResult(0, "skip", true, 1),
+            new DownloadProcessResult(1, "permanent", false, 0) })
+        {
+            var attempts = 0;
+            var result = DownloadNetworkRecovery.RunAsync(
+                () => { attempts++; return Task.FromResult(initial); },
+                (_, _) => throw new Exception("Unexpected wait"),
+                _ => throw new Exception("Unexpected retry"), CancellationToken.None).GetAwaiter().GetResult();
+            Equal(1, attempts);
+            Equal(initial, result);
+        }
+    }),
+    ("Recovery: cancellation before start or during delay prevents restart", () =>
+    {
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        Throws<OperationCanceledException>(() => DownloadNetworkRecovery.RunAsync(
+            () => throw new Exception("Unexpected attempt"), (_, _) => Task.CompletedTask,
+            _ => { }, cancelled.Token).GetAwaiter().GetResult());
+
+        using var waiting = new CancellationTokenSource();
+        var attempts = 0;
+        Throws<OperationCanceledException>(() => DownloadNetworkRecovery.RunAsync(
+            () => { attempts++; return Task.FromResult(new DownloadProcessResult(1, "network", false, 0, true)); },
+            (_, token) => { waiting.Cancel(); return Task.FromCanceled(token); },
+            _ => { }, waiting.Token).GetAwaiter().GetResult());
+        Equal(1, attempts);
+    }),
+    ("Recovery: cancellation during an attempt overrides process outcome", () =>
+    {
+        using var cancellation = new CancellationTokenSource();
+        var attempts = 0;
+        Throws<OperationCanceledException>(() => DownloadNetworkRecovery.RunAsync(
+            () => { attempts++; cancellation.Cancel(); return Task.FromResult(new DownloadProcessResult(0, "done", false, 0)); },
+            (_, _) => throw new Exception("Unexpected wait"), _ => { }, cancellation.Token).GetAwaiter().GetResult());
+        Equal(1, attempts);
+    }),
     ("Progress: bytes, speed and ETA", () =>
     {
         var p = Progress("download", """{"status":"downloading","downloaded_bytes":250,"total_bytes":1000,"speed":125,"eta":6}""");

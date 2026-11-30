@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- One cancellable recovery attempt for a recognized transient network failure, with bounded native retries and failure instead of silently skipped unavailable fragments.
+
 ### Changed
 
 - Document release quality gate mapping and dependency evidence requirements; no application behavior change.
