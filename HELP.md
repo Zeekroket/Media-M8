@@ -111,7 +111,7 @@ History is stored locally in `history.json` in the active application data locat
 
 ## Stop a download
 
-Click **STOP** while a download is active or while Media M8 is preparing a playlist.
+Click **STOP** while a download is active, while Media M8 is preparing a playlist, or while it is waiting for a network recovery attempt.
 
 STOP ends the current queue item, including the rest of that item's playlist. If other queue items are waiting, Media M8 continues with the next one.
 
@@ -146,6 +146,8 @@ Both update modes wait for Media M8 to close before applying the verified packag
 If a matching package or its published digest is unavailable, the guided update cannot continue. You can still choose **Open release page**. Nothing is installed without your confirmation.
 
 ## If a download fails
+
+The download tool has its own bounded retries. If an individual media download still fails with an explicitly recognized temporary network error, Media M8 waits five seconds and makes at most one additional attempt of that same item. The status and Details show the recovery; STOP cancels it, including during the wait. Earlier playlist items are not restarted. Partial files may be reused by yt-dlp where the source supports continuation; resuming from the exact previous byte is not guaranteed. Unavailable fragments now cause a failure instead of being silently skipped. Permanent, unknown, mixed and post-processing failures do not trigger this automatic recovery. If recovery fails, the normal error dialog and Failed outcome remain.
 
 Media M8 shows a plain-language error where possible. If it recognizes a known download-tool problem, try **Tools → Update download tools** and retry later. Some website or extractor problems require a fix in the download tool; updating does not guarantee that the link will work immediately.
 

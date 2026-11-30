@@ -4,7 +4,8 @@ internal sealed record DownloadProcessResult(
     int ExitCode,
     string TechnicalDetails,
     bool ArchiveOnly,
-    int ArchiveSkipCount);
+    int ArchiveSkipCount,
+    bool RetryableNetworkFailure = false);
 
 internal sealed class DownloadFailureException : Exception
 {

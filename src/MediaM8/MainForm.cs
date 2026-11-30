@@ -2230,12 +2230,6 @@ internal sealed class MainForm : Form
             foreach (var item in plan.Items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (plan.IsPlaylist)
-                    DestinationFolder.Validate(request.Folder, createIfMissing: false);
-                SetPreparingItem(
-                    item.Index,
-                    item.Total);
-
                 var arguments = BuildYtDlpArguments(
                     request,
                     item.Url,
@@ -2244,10 +2238,26 @@ internal sealed class MainForm : Form
                         ? item.Index
                         : null);
 
-                var result = await RunDownloadAsync(
-                    runtimeTools.YtDlp,
-                    arguments,
-                    request.SkipPreviouslyDownloaded);
+                var result = await DownloadNetworkRecovery.RunAsync(
+                    async () =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        DestinationFolder.Validate(request.Folder, createIfMissing: false);
+                        SetPreparingItem(item.Index, item.Total);
+                        return await RunDownloadAsync(
+                            runtimeTools.YtDlp,
+                            arguments,
+                            request.SkipPreviouslyDownloaded);
+                    },
+                    Task.Delay,
+                    failure =>
+                    {
+                        SetStopAvailable(true);
+                        _status.Text = "Connection interrupted · retrying in 5 seconds...";
+                        AddUiLog($"Item {item.Index}: temporary network failure. One recovery attempt in 5 seconds.");
+                        AddUiLog(failure.TechnicalDetails);
+                    },
+                    cancellationToken);
 
                 if (_stopRequested)
                 {
@@ -2384,6 +2394,7 @@ internal sealed class MainForm : Form
             $"postprocess:{DownloadProgressParser.Marker}postprocess|%(progress)j",
             "--no-quiet"
         };
+        DownloadNetworkRecovery.AddNativeOptions(arguments);
 
         if (IsYouTubeUrl(url))
         {
@@ -2488,6 +2499,7 @@ internal sealed class MainForm : Form
     {
         var recentOutput = new Queue<string>();
         var tracker = new ArchiveSkipTracker();
+        var recoveryEvidence = new NetworkRecoveryEvidence();
         var outputLock = new object();
 
         void CaptureOutput(string line)
@@ -2495,6 +2507,7 @@ internal sealed class MainForm : Form
             lock (outputLock)
             {
                 if (archiveEnabled) tracker.Observe(line);
+                recoveryEvidence.Observe(line);
                 if (line.StartsWith(DownloadProgressParser.Marker, StringComparison.Ordinal))
                 {
                     return;
@@ -2525,7 +2538,7 @@ internal sealed class MainForm : Form
             startInfo.ArgumentList.Add(argument);
         }
 
-        var process = new Process
+        using var process = new Process
         {
             StartInfo = startInfo,
             EnableRaisingEvents = true
@@ -2551,7 +2564,6 @@ internal sealed class MainForm : Form
 
         if (!process.Start())
         {
-            process.Dispose();
             throw new InvalidOperationException("Could not start yt-dlp.");
         }
 
@@ -2559,29 +2571,36 @@ internal sealed class MainForm : Form
         SetStopAvailable(true);
         _logger.Write($"yt-dlp process started with id {process.Id}.");
 
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
-        await process.WaitForExitAsync();
-        process.WaitForExit();
-
-        SetStopAvailable(false);
-        _logger.Write($"yt-dlp process exited with code {process.ExitCode}.");
-
-        string technicalDetails;
-
-        lock (outputLock)
+        try
         {
-            technicalDetails = recentOutput.Count == 0
-                ? "No additional process output was captured."
-                : string.Join(Environment.NewLine, recentOutput);
-        }
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
 
-        return new DownloadProcessResult(
-            process.ExitCode,
-            technicalDetails,
-            tracker.IsArchiveOnly(archiveEnabled, process.ExitCode),
-            archiveEnabled && process.ExitCode == 0 ? tracker.ArchiveSkipCount : 0);
+            await process.WaitForExitAsync();
+            process.WaitForExit();
+
+            _logger.Write($"yt-dlp process exited with code {process.ExitCode}.");
+
+            lock (outputLock)
+            {
+                var technicalDetails = recentOutput.Count == 0
+                    ? "No additional process output was captured."
+                    : string.Join(Environment.NewLine, recentOutput);
+
+                return new DownloadProcessResult(
+                    process.ExitCode,
+                    technicalDetails,
+                    tracker.IsArchiveOnly(archiveEnabled, process.ExitCode),
+                    archiveEnabled && process.ExitCode == 0 ? tracker.ArchiveSkipCount : 0,
+                    process.ExitCode != 0 && recoveryEvidence.CanRetry && tracker.ArchiveSkipCount == 0);
+            }
+        }
+        finally
+        {
+            // Each attempt owns its process; never retain a disposed process
+            // while waiting for recovery or starting the next playlist item.
+            _downloadProcess = null;
+        }
     }
 
     private void SetStopAvailable(bool available)
