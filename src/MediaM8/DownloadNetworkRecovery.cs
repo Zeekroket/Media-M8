@@ -36,14 +36,8 @@ internal static class DownloadNetworkRecovery
         var final = await attempt();
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (final.ExitCode != 0)
-            return final with
-            {
-                TechnicalDetails = "Initial attempt:" + Environment.NewLine +
-                    result.TechnicalDetails + Environment.NewLine +
-                    "Recovery attempt:" + Environment.NewLine + final.TechnicalDetails
-            };
-
+        // The retry notification logs the initial failure. Return only the
+        // final result so the friendly error classifier uses the actual final cause.
         return final;
     }
 }
@@ -55,10 +49,11 @@ internal sealed class NetworkRecoveryEvidence
     private bool _transientError;
     private bool _otherError;
     private bool _postProcessing;
+    private bool _pendingErrorPrefix;
 
-    public bool CanRetry => _transientError && !_otherError && !_postProcessing;
+    public bool CanRetry => _transientError && !_otherError && !_postProcessing && !_pendingErrorPrefix;
 
-    public void Observe(string raw)
+    public void Observe(string raw, bool standardError = true)
     {
         var line = raw.Trim();
         if (line.StartsWith(DownloadProgressParser.Marker + "postprocess|", StringComparison.OrdinalIgnoreCase) ||
@@ -71,9 +66,39 @@ internal sealed class NetworkRecoveryEvidence
             return;
         }
 
-        if (!line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+        // yt-dlp can emit "ERROR: \r[download] Got error: ..." which
+        // .NET's line reader splits into two separate stderr callbacks.
+        // Do not allow stdout progress/title lines to complete that prefix.
+        if (!standardError || line.Length == 0)
             return;
 
+        if (_pendingErrorPrefix)
+        {
+            _pendingErrorPrefix = false;
+            if (line.StartsWith("[download] Got error:", StringComparison.OrdinalIgnoreCase))
+            {
+                RecordError(line);
+                return;
+            }
+            _otherError = true;
+        }
+
+        if (line.Equals("ERROR:", StringComparison.OrdinalIgnoreCase))
+        {
+            _pendingErrorPrefix = true;
+            return;
+        }
+
+        if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase) ||
+            line.StartsWith("PermissionError:", StringComparison.OrdinalIgnoreCase) ||
+            line.StartsWith("OSError:", StringComparison.OrdinalIgnoreCase) ||
+            (line.StartsWith("[download] Got error:", StringComparison.OrdinalIgnoreCase) &&
+             line.Contains("Giving up after ", StringComparison.OrdinalIgnoreCase)))
+            RecordError(line);
+    }
+
+    private void RecordError(string line)
+    {
         if (IsTransientNetworkError(line))
             _transientError = true;
         else

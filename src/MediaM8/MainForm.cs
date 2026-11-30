@@ -2502,12 +2502,12 @@ internal sealed class MainForm : Form
         var recoveryEvidence = new NetworkRecoveryEvidence();
         var outputLock = new object();
 
-        void CaptureOutput(string line)
+        void CaptureOutput(string line, bool standardError)
         {
             lock (outputLock)
             {
                 if (archiveEnabled) tracker.Observe(line);
-                recoveryEvidence.Observe(line);
+                recoveryEvidence.Observe(line, standardError);
                 if (line.StartsWith(DownloadProgressParser.Marker, StringComparison.Ordinal))
                 {
                     return;
@@ -2548,7 +2548,7 @@ internal sealed class MainForm : Form
         {
             if (args.Data is not null)
             {
-                CaptureOutput(args.Data);
+                CaptureOutput(args.Data, standardError: false);
                 HandleProcessOutput(args.Data);
             }
         };
@@ -2557,7 +2557,7 @@ internal sealed class MainForm : Form
         {
             if (args.Data is not null)
             {
-                CaptureOutput(args.Data);
+                CaptureOutput(args.Data, standardError: true);
                 HandleProcessOutput(args.Data);
             }
         };

@@ -90,15 +90,49 @@ var tests = new (string Name, Action Run)[]
         Equal(0, result.ExitCode);
         Equal("done", result.TechnicalDetails);
     }),
-    ("Recovery: exhausted attempts keep failure and both diagnostics", () =>
+    ("Recovery: exhausted attempts preserve final cause and log initial diagnostics", () =>
     {
         var attempts = 0;
+        string? initialDetails = null;
         var result = DownloadNetworkRecovery.RunAsync(
             () => Task.FromResult(new DownloadProcessResult(1, $"attempt {++attempts}", false, 0, true)),
-            (_, _) => Task.CompletedTask, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
+            (_, _) => Task.CompletedTask, initial => initialDetails = initial.TechnicalDetails,
+            CancellationToken.None).GetAwaiter().GetResult();
         Equal(2, attempts);
         Equal(1, result.ExitCode);
-        Equal(true, result.TechnicalDetails.Contains("attempt 1") && result.TechnicalDetails.Contains("attempt 2"));
+        Equal("attempt 1", initialDetails);
+        Equal("attempt 2", result.TechnicalDetails);
+    }),
+    ("Recovery: split stderr prefix and exhausted native retry evidence", () =>
+    {
+        var evidence = new NetworkRecoveryEvidence();
+        evidence.Observe("ERROR:");
+        Equal(false, evidence.CanRetry);
+        evidence.Observe("[download] Destination: file.mp3", standardError: false);
+        evidence.Observe("[download] Got error: The read operation timed out. Giving up after 10 retries");
+        Equal(true, evidence.CanRetry);
+
+        var standalone = new NetworkRecoveryEvidence();
+        standalone.Observe("[download] Got error: connection reset. Retrying (1/10)...");
+        Equal(false, standalone.CanRetry);
+        standalone.Observe("[download] Got error: connection reset. Giving up after 10 retries");
+        Equal(true, standalone.CanRetry);
+    }),
+    ("Recovery: unpaired prefix, stdout text and storage exceptions fail closed", () =>
+    {
+        var stdout = new NetworkRecoveryEvidence();
+        stdout.Observe("ERROR: unable to download video data: connection reset", standardError: false);
+        Equal(false, stdout.CanRetry);
+        var evidence = new NetworkRecoveryEvidence();
+        evidence.Observe("ERROR: unable to download video data: connection reset");
+        evidence.Observe("ERROR:");
+        Equal(false, evidence.CanRetry);
+        evidence.Observe("unexpected error");
+        Equal(false, evidence.CanRetry);
+        var storage = new NetworkRecoveryEvidence();
+        storage.Observe("ERROR: unable to download video data: connection reset");
+        storage.Observe("PermissionError: [Errno 13] Permission denied");
+        Equal(false, storage.CanRetry);
     }),
     ("Recovery: success, archive skip and permanent failure do not restart", () =>
     {
