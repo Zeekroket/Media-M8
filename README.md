@@ -50,7 +50,7 @@ Media M8 currently includes:
 - Weekly automatic update notification, manual update check and guided verified updates
 - Match System, Light and Dark appearance modes
 - F1 user help and an About Media M8 screen
-- Session logging under `logs/` in the selected application data location
+- Session logging under `logs/` in the selected application data location, with explicit confirmed cleanup of old session logs
 - DPI-aware layouts and keyboard navigation
 
 ## Help

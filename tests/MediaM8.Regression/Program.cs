@@ -20,6 +20,174 @@ if (args is ["--playlist-fixture-wait", var readyPath])
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Log cleanup: recognize only exact session names and valid calendar dates", () =>
+    {
+        Equal(true, SessionLogCleanup.IsSessionLogName("MediaM8-20261001-123456.log"));
+        foreach (var name in new[] { "MediaM8-20260230-123456.log", "MediaM8-20261001-250000.log",
+            "MediaM8-20261001-123456.log.bak", "Other-20261001-123456.log", "MediaM8-20261001-123456.txt",
+            @"..\MediaM8-20261001-123456.log", "MediaM8-2026101-123456.log" })
+            Equal(false, SessionLogCleanup.IsSessionLogName(name));
+    }),
+    ("Log cleanup: preview is non-destructive and selects only old direct session files", () => WithQueueFile(path =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var root = Path.GetDirectoryName(path)!;
+        var logs = Directory.CreateDirectory(Path.Combine(root, "logs")).FullName;
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        string Fixture(string name, DateTime stamp)
+        {
+            var file = Path.Combine(logs, name);
+            File.WriteAllText(file, name);
+            File.SetLastWriteTimeUtc(file, stamp);
+            return file;
+        }
+        var old = Fixture("MediaM8-20261001-010000.log", now.AddDays(-31));
+        var current = Fixture("MediaM8-20261001-020000.log", now.AddDays(-40));
+        var boundary = Fixture("MediaM8-20261001-030000.log", now.AddDays(-30));
+        var recent = Fixture("MediaM8-20261001-040000.log", now.AddDays(-1));
+        var unrelated = Fixture("unrelated.log", now.AddDays(-90));
+        var nested = Directory.CreateDirectory(Path.Combine(logs, "MediaM8-20261001-050000.log")).FullName;
+        var child = Path.Combine(nested, "MediaM8-20261001-060000.log");
+        File.WriteAllText(child, "child");
+        File.SetLastWriteTimeUtc(child, now.AddDays(-90));
+        File.WriteAllText(path, "queue");
+        var plan = SessionLogCleanup.Preview(logs, current, now);
+        Equal(1, plan.Candidates.Count);
+        Equal(Path.GetFileName(old), plan.Candidates[0].Name);
+        Equal(5, plan.NotSelected);
+        Equal(0, plan.InspectionFailures.Count);
+        Equal(true, File.Exists(old)); // cancel is simply not executing the plan
+        var result = SessionLogCleanup.Execute(plan);
+        Equal(1, result.Removed);
+        Equal(0, result.Skipped);
+        Equal(0, result.Failed);
+        Equal(false, File.Exists(old));
+        foreach (var file in new[] { current, boundary, recent, unrelated, child, path })
+            Equal(true, File.Exists(file));
+    })),
+    ("Log cleanup: active writer and reader allowing deletion are still preserved", () => WithQueueFile(path =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var logs = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "logs")).FullName;
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        var writerPath = Path.Combine(logs, "MediaM8-20261001-010000.log");
+        var readerPath = Path.Combine(logs, "MediaM8-20261001-020000.log");
+        foreach (var file in new[] { writerPath, readerPath })
+        {
+            File.WriteAllText(file, "held");
+            File.SetLastWriteTimeUtc(file, now.AddDays(-40));
+        }
+        using var writer = new FileStream(writerPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        using var reader = new FileStream(readerPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var plan = SessionLogCleanup.Preview(logs, Path.Combine(logs, "current.log"), now);
+        Equal(2, plan.Candidates.Count);
+        var result = SessionLogCleanup.Execute(plan);
+        Equal(0, result.Removed);
+        Equal(2, result.Skipped);
+        Equal(0, result.Failed);
+        Equal(true, File.Exists(writerPath));
+        Equal(true, File.Exists(readerPath));
+    })),
+    ("Log cleanup: confirmed snapshot skips changed or missing files and never adds new candidates", () => WithQueueFile(path =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var logs = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "logs")).FullName;
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        string Fixture(string name)
+        {
+            var file = Path.Combine(logs, name);
+            File.WriteAllText(file, "old");
+            File.SetLastWriteTimeUtc(file, now.AddDays(-40));
+            return file;
+        }
+        var changed = Fixture("MediaM8-20261001-010000.log");
+        var missing = Fixture("MediaM8-20261001-020000.log");
+        var unchanged = Fixture("MediaM8-20261001-030000.log");
+        var plan = SessionLogCleanup.Preview(logs, Path.Combine(logs, "current.log"), now);
+        File.AppendAllText(changed, "new content");
+        File.SetLastWriteTimeUtc(changed, now.AddDays(-40));
+        File.Delete(missing);
+        var newFile = Fixture("MediaM8-20261001-040000.log");
+        var result = SessionLogCleanup.Execute(plan);
+        Equal(1, result.Removed);
+        Equal(2, result.Skipped);
+        Equal(0, result.Failed);
+        Equal(true, File.Exists(changed));
+        Equal(true, File.Exists(newFile));
+        Equal(false, File.Exists(unchanged));
+    })),
+    ("Log cleanup: read-only failure is reported without modifying file attributes or contents", () => WithQueueFile(path =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var logs = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "logs")).FullName;
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        var file = Path.Combine(logs, "MediaM8-20261001-010000.log");
+        File.WriteAllText(file, "keep");
+        File.SetLastWriteTimeUtc(file, now.AddDays(-40));
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        try
+        {
+            var plan = SessionLogCleanup.Preview(logs, Path.Combine(logs, "current.log"), now);
+            Equal(1, plan.Candidates.Count);
+            var result = SessionLogCleanup.Execute(plan);
+            Equal(0, result.Removed);
+            Equal(0, result.Skipped);
+            Equal(1, result.Failed);
+            Equal("keep", File.ReadAllText(file));
+            Equal(true, (File.GetAttributes(file) & FileAttributes.ReadOnly) != 0);
+        }
+        finally { File.SetAttributes(file, FileAttributes.Normal); }
+    })),
+    ("Log cleanup: refuse a replaced logs directory", () => WithQueueFile(path =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var root = Path.GetDirectoryName(path)!;
+        var logs = Directory.CreateDirectory(Path.Combine(root, "logs")).FullName;
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        var name = "MediaM8-20261001-010000.log";
+        File.WriteAllText(Path.Combine(logs, name), "old");
+        File.SetLastWriteTimeUtc(Path.Combine(logs, name), now.AddDays(-40));
+        var plan = SessionLogCleanup.Preview(logs, Path.Combine(logs, "current.log"), now);
+        Directory.Move(logs, Path.Combine(root, "old-logs"));
+        Directory.CreateDirectory(logs);
+        var replacement = Path.Combine(logs, name);
+        File.WriteAllText(replacement, "unrelated replacement");
+        File.SetLastWriteTimeUtc(replacement, now.AddDays(-40));
+        Throws<IOException>(() => SessionLogCleanup.Execute(plan));
+        Equal("unrelated replacement", File.ReadAllText(replacement));
+        Equal("old", File.ReadAllText(Path.Combine(root, "old-logs", name)));
+    })),
+    ("Log cleanup: directory junctions are not followed", () => WithQueueFile(path =>
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var root = Path.GetDirectoryName(path)!;
+        var logs = Directory.CreateDirectory(Path.Combine(root, "logs")).FullName;
+        var outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+        var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        var target = Path.Combine(outside, "MediaM8-20261001-010000.log");
+        File.WriteAllText(target, "outside");
+        File.SetLastWriteTimeUtc(target, now.AddDays(-40));
+        var junction = Path.Combine(logs, "MediaM8-20261001-020000.log");
+        // NTFS directory junctions do not require symbolic-link privileges.
+        using (var process = Process.Start(new ProcessStartInfo("cmd.exe",
+            $"/d /c mklink /J \"{junction}\" \"{outside}\"") { UseShellExecute = false, CreateNoWindow = true })
+            ?? throw new Exception("Could not start junction fixture."))
+        {
+            process.WaitForExit();
+            Equal(0, process.ExitCode);
+        }
+        try
+        {
+            Equal(true, (File.GetAttributes(junction) & FileAttributes.ReparsePoint) != 0);
+            var plan = SessionLogCleanup.Preview(logs, Path.Combine(logs, "current.log"), now);
+            Equal(0, plan.Candidates.Count);
+            Equal(1, plan.NotSelected);
+            Equal(0, plan.InspectionFailures.Count);
+            Throws<IOException>(() => SessionLogCleanup.Preview(junction, Path.Combine(junction, "current.log"), now));
+            Equal("outside", File.ReadAllText(target));
+        }
+        finally { Directory.Delete(junction, recursive: false); }
+    })),
     ("History CSV: stable columns, UTC timestamp, formats and historical outcome", () =>
     {
         var date = new DateTimeOffset(2026, 11, 30, 13, 30, 0, TimeSpan.FromHours(1));

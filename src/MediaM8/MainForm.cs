@@ -630,6 +630,8 @@ internal sealed class MainForm : Form
         toolsMenu.DropDownItems.Add(new ToolStripSeparator());
         toolsMenu.DropDownItems.Add(appearanceMenu);
         toolsMenu.DropDownItems.Add(openLogsItem);
+        toolsMenu.DropDownItems.Add(new ToolStripMenuItem("Clean up old logs...", null,
+            (_, _) => CleanUpOldLogs()));
 
         var presetsMenu = new ToolStripMenuItem("&Presets");
 
@@ -1526,6 +1528,46 @@ internal sealed class MainForm : Form
                 AppInfo.Name,
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
+        }
+    }
+
+    private void CleanUpOldLogs()
+    {
+        const string caption = "Clean up old logs";
+        try
+        {
+            var plan = SessionLogCleanup.Preview(AppPaths.LogsDirectory, _logger.LogFilePath, DateTime.UtcNow);
+            var inspection = plan.InspectionFailures.Count == 0 ? string.Empty :
+                "\n\nCould not inspect:\n" + string.Join("\n", plan.InspectionFailures);
+            var summary = $"Folder: {plan.Directory}\n\n" +
+                $"Recognized session logs last modified more than {SessionLogCleanup.RetentionDays} days ago (before {plan.CutoffUtc:yyyy-MM-dd HH:mm:ss} UTC).\n\n" +
+                $"{plan.Candidates.Count} candidate(s). {plan.NotSelected} other entry/entries not selected. " +
+                $"{plan.InspectionFailures.Count} inspection failure(s).\n" +
+                "The current session, active or locked files, changed files, links and unrelated entries will be kept.";
+            if (plan.Candidates.Count == 0)
+            {
+                AppMessageBox.Show(this, summary + inspection, caption, MessageBoxButtons.OK,
+                    plan.InspectionFailures.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (AppMessageBox.Show(this, summary + "\n\nPermanently remove eligible candidates?" + inspection,
+                    caption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            var result = SessionLogCleanup.Execute(plan);
+            var details = result.Details.Count == 0 ? string.Empty : "\n\n" + string.Join("\n", result.Details);
+            AppMessageBox.Show(this,
+                $"Removed: {result.Removed}\nSkipped: {result.Skipped}\nFailed: {result.Failed}\n" +
+                $"Not selected: {plan.NotSelected}\nInspection failures: {plan.InspectionFailures.Count}" +
+                details + inspection, caption, MessageBoxButtons.OK,
+                result.Failed > 0 || plan.InspectionFailures.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            AppMessageBox.Show(this, "Log cleanup could not proceed.\n\n" + ex.Message,
+                caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
