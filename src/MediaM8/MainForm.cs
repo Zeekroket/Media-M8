@@ -113,19 +113,6 @@ internal sealed class MainForm : Form
         ClientSize = new Size(760, 535);
         Font = new Font("Segoe UI", 9f);
 
-        try
-        {
-            var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            if (icon is not null)
-            {
-                Icon = icon;
-            }
-        }
-        catch
-        {
-            // The executable already carries the application icon.
-        }
-
         BuildUi();
         RestoreDownloadPreferences();
         ConfigureKeyboardNavigation();
