@@ -21,6 +21,8 @@ Packaging checks source and application versions, runs regression tests, builds 
 
     .\scripts\release-preflight.ps1 -Version VERSION -Sign
 
+- [ ] Reviewed runtime pack/host versions, licence and notice hashes and build evidence match the intended executable. Inspect embedded licence/notice texts in About, compare the actual installed and portable `dotnet-licenses` files to the reviewed source inventory, and verify offline readability after an executable-only portable upgrade. The package preflight checks the portable copy and build evidence, not the actual installer payload or bytes of embedded resources.
+- [ ] Confirm applicable Microsoft runtime terms, full notice inventory, downstream agreement/distribution mechanism and privacy notices are reviewed and satisfied before public distribution. A passing build is not legal acceptance. Do not publish a partial technical licence inventory.
 - [ ] Signed package preflight passes.
 - [ ] Record source commit and both asset digests.
 - [ ] Confirm installer actually installs the intended executable and excludes portable.flag; preflight validates installer metadata and signature, not its embedded payload.
