@@ -66,7 +66,7 @@ internal static class RuntimeLicenseDialog
                 content.SelectionLength = 0;
                 content.ScrollToCaret();
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException)
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException)
             {
                 content.Text = "The embedded licence text could not be read. " +
                     "Please consult the licence information supplied with this release.";
