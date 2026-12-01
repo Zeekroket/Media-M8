@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Group the four existing built-in presets in a dedicated submenu, order Best before the fixed-quality choice for each format, and separate custom preset management actions.
+
 - Document release quality gate mapping and dependency evidence requirements; no application behavior change.
 
 ## [0.4.0]
