@@ -161,4 +161,8 @@ See [SECURITY.md](SECURITY.md).
 
 ## License
 
-Media M8 is licensed under the [MIT License](LICENSE).
+Media M8's own source code is licensed under the [MIT License](LICENSE).
+
+The self-contained Windows application also contains Microsoft .NET components, subject to their applicable separate terms. The reviewed .NET 10.0.15 licence and notice inventory is in [licenses/dotnet-10.0.15](licenses/dotnet-10.0.15/README.txt). Both distributions carry these files in `dotnet-licenses`; the running application also carries readable copies in **Help → About Media M8 → Bundled .NET licences**, including after an executable-only portable upgrade. See Microsoft's [Windows runtime licence information](https://github.com/dotnet/core/blob/main/license-information-windows.md), [.NET Library License](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) and [privacy statement](https://go.microsoft.com/fwlink/?LinkID=824704).
+
+Release packaging checks the reviewed licence hashes and build evidence. A runtime version/pack mismatch requires a new inventory review before publishing. See [RELEASE.md](RELEASE.md). The current candidate inventory is a technical step, not a complete determination of redistribution rights; the remaining Microsoft terms and agreement flow must be resolved before release.
