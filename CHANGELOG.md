@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Document release quality gate mapping and dependency evidence requirements; no application behavior change.
 
+### Fixed
+
+- Use the existing Media M8 application icon consistently for application-owned windows without changing native dialogs or deliberately hidden icons.
+
 ## [0.4.0]
 
 ### Added
