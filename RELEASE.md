@@ -21,8 +21,8 @@ Packaging checks source and application versions, runs regression tests, builds 
 
     .\scripts\release-preflight.ps1 -Version VERSION -Sign
 
-- [ ] Reviewed runtime pack/host versions, licence and notice hashes and build evidence match the intended executable. Inspect embedded licence/notice texts in About, compare the actual installed and portable `dotnet-licenses` files to the reviewed source inventory, and verify offline readability after an executable-only portable upgrade. The non-executing package preflight checks the portable copy and build evidence; the separate payload test checks actual embedded bytes and installed sidecars. Run the signed embedded/portable check locally with `./scripts/test-release-payload.ps1 -Version VERSION -Sign`. The CI-only installer test runs the real installer on a fresh GitHub-hosted Windows runner; never use its installation switch on a production or self-hosted machine. It does not test the displayed EULA or user assent. Manual signed installation and upgrade checks remain required.
-- [ ] Confirm applicable Microsoft runtime terms, full notice inventory, downstream agreement/distribution mechanism and privacy notices are reviewed and satisfied before public distribution. A passing build is not legal acceptance. Do not publish a partial technical licence inventory.
+- [ ] Verify the actual framework-dependent apphost identity, application-only bundle inputs and MIT host notices. Confirm source, embedded and installed/portable licence hashes, and the absence of bundled desktop/runtime libraries. Run `./scripts/test-release-payload.ps1 -Version VERSION -Sign` locally for signed executable/portable verification. CI tests the actual installer only on a fresh hosted runner; manual signed installation remains required.
+- [ ] Confirm the installer refuses to proceed when .NET 10 Desktop Runtime (x64) is missing, offers the official Microsoft download page, and succeeds after installation. Test on a clean authorized Windows VM; do not uninstall runtimes from a working PC. Confirm the portable missing-runtime message and successful launch after installation. Verify the MIT apphost notices and no separately bundled Microsoft runtime before release.
 - [ ] Signed package preflight passes.
 - [ ] Record source commit and both asset digests.
 - [ ] Confirm installer actually installs the intended executable and excludes portable.flag; preflight validates installer metadata and signature, not its embedded payload.
@@ -31,6 +31,8 @@ Packaging checks source and application versions, runs regression tests, builds 
 - [ ] Confirm tools, logs and settings remain separate for installed and portable copies; preserve any existing downloads.
 
 ## 3. Update verification
+
+**Migration from self-contained releases:** .NET 10 Desktop Runtime (x64) must be installed before upgrading. The v0.4.0 portable updater cannot enforce the prerequisite before replacing the executable. Verify the missing-runtime case and recovery by installing .NET; document the prerequisite prominently in release notes. Do not publish without explicit maintainer acceptance of the migration behavior.
 
 Use isolated authorized test installations and disposable data. Do not replace production executables with test fixtures or bypass security alerts. If a test is blocked, record it as blocked, not passed.
 
