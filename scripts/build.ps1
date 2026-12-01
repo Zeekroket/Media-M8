@@ -68,6 +68,7 @@ try {
     if ($published[0].Length -gt 10MB) {
         throw 'Unexpected application size; verify that no runtime was bundled.'
     }
+    Write-Host "Framework-dependent published executable: $($published[0].Length) bytes"
     Copy-Item -LiteralPath $published[0].FullName -Destination $output -Force
 }
 finally {
