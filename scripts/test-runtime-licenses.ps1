@@ -24,7 +24,7 @@ try {
     }
 
     $inventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $fixture)
-    if ($inventory.Count -ne 5) { throw 'FAIL: reviewed source inventory' }
+    if ($inventory.Count -ne 3) { throw 'FAIL: reviewed source inventory' }
     $passed++
     Write-Host 'PASS  Runtime licences: reviewed source inventory'
 
@@ -38,7 +38,8 @@ try {
     } '*build evidence is missing*'
 
     $stamp = [ordered]@{
-        RuntimeVersion = '10.0.15'
+        DistributionModel = 'framework-dependent'
+        HostVersion = '10.0.15'
         ExecutableSHA256 = (Get-FileHash -LiteralPath $sample -Algorithm SHA256).Hash.ToLowerInvariant()
         Files = $inventory
     }
@@ -53,12 +54,12 @@ try {
     } '*does not match the application*'
     Set-Content -LiteralPath $sample -Value 'fixture' -Encoding ASCII
 
-    $stamp.RuntimeVersion = '10.0.16'
+    $stamp.HostVersion = '10.0.16'
     $stamp | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stampPath -Encoding UTF8
-    Assert-Throws 'different runtime evidence' {
+    Assert-Throws 'different host evidence' {
         Assert-MediaM8RuntimeLicenseBuild -RepoRoot $fixture -Executable $sample
     } '*does not match the application*'
-    $stamp.RuntimeVersion = '10.0.15'
+    $stamp.HostVersion = '10.0.15'
     $stamp | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stampPath -Encoding UTF8
 
     $readme = Join-Path $root 'README.txt'
@@ -94,7 +95,7 @@ try {
     $passed++
     Write-Host 'PASS  Runtime licences: matching embedded report'
 
-    $short = @{ Files = @($reportInventory | Select-Object -First 4) } | ConvertTo-Json -Depth 4 -Compress
+    $short = @{ Files = @($reportInventory | Select-Object -First 2) } | ConvertTo-Json -Depth 4 -Compress
     Assert-Throws 'missing embedded resource' {
         Assert-MediaM8EmbeddedLicenseReport -Json $short -Inventory $reportInventory
     } '*report structure or file count*'
