@@ -21,4 +21,20 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
+
+  <!-- Release evidence only: record the resolved inputs immediately before bundling.
+       The report stays in obj and is not included in the published application. -->
+  <Target Name="CaptureMediaM8RuntimeDistributionInputs"
+          AfterTargets="PrepareForBundle"
+          Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true' and '$(PublishSingleFile)' == 'true'">
+    <Error Condition="'$(SingleFileHostSourcePath)' == '' or !Exists('$(SingleFileHostSourcePath)')"
+           Text="The resolved single-file host is missing; runtime distribution evidence cannot be captured." />
+    <Error Condition="'@(FilesToBundle)' == ''"
+           Text="The resolved single-file bundle inputs are missing; runtime distribution evidence cannot be captured." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)MediaM8.bundle-inputs.txt"
+                      Lines="Host|$(SingleFileHostSourcePath);@(FilesToBundle->'File|%(RelativePath)|%(FullPath)')"
+                      Overwrite="true"
+                      Encoding="UTF-8" />
+    <Message Text="Captured single-file host and bundle input evidence (local intermediate output)." Importance="high" />
+  </Target>
 </Project>
