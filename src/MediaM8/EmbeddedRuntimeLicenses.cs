@@ -62,8 +62,8 @@ internal static class EmbeddedRuntimeLicenses
             Console.Out.Flush();
             return 0;
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException
-            or UnauthorizedAccessException or CryptographicException)
+        catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException
+            || ex is UnauthorizedAccessException || ex is CryptographicException)
         {
             Console.Error.WriteLine("Embedded licence verification failed: " + ex.Message);
             return 1;
