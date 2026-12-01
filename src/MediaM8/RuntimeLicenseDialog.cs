@@ -11,7 +11,7 @@ internal static class RuntimeLicenseDialog
     {
         using var dialog = new Form
         {
-            Text = "Bundled .NET licences",
+            Text = "Bundled .NET host licences",
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.Sizable,
             MaximizeBox = true,
