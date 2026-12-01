@@ -1,51 +1,36 @@
-Media M8 - bundled .NET runtime license information
-===================================================
+Media M8 - .NET apphost notices
+================================
 
-This inventory applies to the reviewed Windows x64 single-file .NET 10.0.15
-runtime, WindowsDesktop (WinForms) runtime and single-file host.
-The application source code is separately licensed under the MIT license
-(see Media M8's LICENSE). That license is not a license grant for every
-bundled Microsoft binary.
+Media M8 0.5.0 is a framework-dependent single-file Windows x64 application.
+The executable contains our application and the native .NET apphost, not
+Microsoft.NETCore.App or Microsoft.WindowsDesktop.App runtime libraries.
+Install Microsoft .NET 10 Desktop Runtime (x64) directly from Microsoft:
+https://dotnet.microsoft.com/en-us/download/dotnet/10.0
 
-Microsoft's official Windows runtime licensing guidance:
+The application source is licensed under the MIT license (see LICENSE).
+The ordinary apphost is not the self-contained singlefilehost with embedded
+CoreCLR. Microsoft's Windows binary licensing guidance identifies the MIT
+license for other binaries:
 https://github.com/dotnet/core/blob/main/license-information-windows.md
 
-Microsoft .NET Library License (applies to the Windows single-file runtime):
-https://dotnet.microsoft.com/en-us/dotnet_library_license.htm
-
-Microsoft privacy statement:
-https://go.microsoft.com/fwlink/?LinkID=824704
-
-These MIT license and third-party notice texts are carried without substantive
-changes. Windows line endings match the reviewed local runtime package files.
-The WinForms notice is supplied from the corresponding official source tag.
+The host pack had no separate local licence/notice files in the prior inventory.
+We conservatively include the full corresponding runtime repository MIT licence
+and third-party notices for the apphost, rather than claiming that every
+component listed in the upstream notice is actually linked into the host.
 
 NETCore-LICENSE.txt
   https://github.com/dotnet/runtime/blob/v10.0.15/LICENSE.TXT
   Git blob: 984713a49622a96da110443c15477613bc12656b
   SHA256: d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b
-  Exact match to the locally observed NETCore runtime-pack LICENSE.TXT.
 
 NETCore-THIRD-PARTY-NOTICES.txt
   https://github.com/dotnet/runtime/blob/v10.0.15/THIRD-PARTY-NOTICES.TXT
   Git blob: 1e194f3b353a4fa1b369e843975a1e94ba90addc
   SHA256: 6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21
-  Exact match to the locally observed NETCore runtime-pack notices.
 
-WindowsDesktop-LICENSE.txt
-  https://github.com/dotnet/winforms/blob/v10.0.15/LICENSE.TXT
-  Git blob: a616ed188dfce68ee308f674350ad242d8588c2b
-  SHA256: a89886665765362eb77e0f8e26602c924520041d1711b2eedc136434fe4d01ab
-  Exact match to the locally observed WindowsDesktop runtime-pack LICENSE.
-
-WinForms-THIRD-PARTY-NOTICES.txt
-  https://github.com/dotnet/winforms/blob/v10.0.15/THIRD-PARTY-NOTICES.TXT
-  Git blob: d8d1743824a0ab5bdc7d45623ebee5e71cf59da1
-  SHA256: 2ffe89f325685881e9fb3a64451632abe784db07a193a2633b241ea8d85e7a85
-  Source-tag notice; no separate notice was found in the local Desktop pack.
-
-Release-candidate status: this is a partial technical license inventory.
-The full applicable Microsoft .NET Library License and any further static-host
-notices, downstream agreement requirements and release distribution mechanism
-must be reviewed and completed before public distribution. This file is not
-an end-user agreement or a declaration of legal compliance.
+Microsoft supplies and licenses the separately installed desktop runtime.
+Media M8 does not bundle, download or install that runtime. The host is built
+from the reviewed Microsoft.NETCore.App.Host.win-x64 10.0.15 pack; the runtime
+on the user's machine can receive compatible .NET 10 patches independently.
+The release must verify the actual host identity and application-only payload.
+Earlier self-contained releases require separate historical licensing review.
