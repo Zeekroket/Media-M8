@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Media M8 now requires Microsoft .NET 10 Desktop Runtime (Windows x64), installed separately from Microsoft. Install it before upgrading from v0.4.0 or earlier. The application remains a single executable with installed and portable packages; the installer checks the prerequisite. The runtime is no longer bundled.
+
 - Group the four existing built-in presets in a dedicated submenu, order Best before the fixed-quality choice for each format, and separate custom preset management actions.
 
 - Document release quality gate mapping and dependency evidence requirements; no application behavior change.
