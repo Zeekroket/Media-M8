@@ -18,6 +18,9 @@ if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
     throw 'dist\MediaM8.exe is missing. Build Media M8 first.'
 }
 
+. (Join-Path $PSScriptRoot 'runtime-licenses.ps1')
+Assert-MediaM8RuntimeLicenseBuild -RepoRoot $repoRoot -Executable $executable
+
 if (-not $CompilerPath) {
     $command = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
     if ($command) {
