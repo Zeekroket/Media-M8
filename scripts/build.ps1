@@ -49,10 +49,9 @@ $publishArgs = @(
     $project,
     '--configuration', 'Release',
     '--runtime', 'win-x64',
-    '--self-contained', 'true',
+    '--self-contained', 'false',
     '--output', $distDir,
     '-p:PublishSingleFile=true',
-    '-p:IncludeNativeLibrariesForSelfExtract=true',
     '-p:PublishTrimmed=false'
 )
 
@@ -71,7 +70,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $distDir 'portable.flag'))) {
 }
 
 Write-Host "Built $output"
-Write-Host 'Runtime: self-contained .NET 10; PowerShell is not required to run Media M8.'
+Write-Host 'Runtime: separately installed Microsoft .NET 10 Desktop Runtime (x64); PowerShell is not required.'
 
 if ($Sign) {
     $certificate = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
@@ -110,7 +109,8 @@ if (($licenseInventory | ConvertTo-Json -Compress) -cne ($currentLicenseInventor
     throw 'Runtime license inputs changed during build. Rebuild Media M8.'
 }
 $stamp = [ordered]@{
-    RuntimeVersion = '10.0.15'
+    DistributionModel = 'framework-dependent'
+    HostVersion = '10.0.15'
     ExecutableSHA256 = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
     Files = $currentLicenseInventory
 }
