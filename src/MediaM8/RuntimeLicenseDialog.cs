@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Reflection;
 using System.Windows.Forms;
 
 namespace MediaM8;
@@ -8,15 +7,6 @@ namespace MediaM8;
 // This is an information viewer, not a license acceptance dialog.
 internal static class RuntimeLicenseDialog
 {
-    private static readonly string[] Files =
-    [
-        "README.txt",
-        "NETCore-LICENSE.txt",
-        "NETCore-THIRD-PARTY-NOTICES.txt",
-        "WindowsDesktop-LICENSE.txt",
-        "WinForms-THIRD-PARTY-NOTICES.txt"
-    ];
-
     public static void Show(IWin32Window owner)
     {
         using var dialog = new Form
@@ -41,7 +31,7 @@ internal static class RuntimeLicenseDialog
             AccessibleName = "Runtime licence or notice",
             TabIndex = 0
         };
-        selector.Items.AddRange(Files);
+        selector.Items.AddRange(EmbeddedRuntimeLicenses.Files);
         var content = new RichTextBox
         {
             Location = new Point(16, 56),
@@ -69,9 +59,7 @@ internal static class RuntimeLicenseDialog
             if (selector.SelectedItem is not string file) return;
             try
             {
-                using var stream = Assembly.GetExecutingAssembly()
-                    .GetManifestResourceStream("MediaM8.RuntimeLicenses." + file)
-                    ?? throw new InvalidDataException("Embedded licence file missing.");
+                using var stream = EmbeddedRuntimeLicenses.Open(file);
                 using var reader = new StreamReader(stream);
                 content.Text = reader.ReadToEnd();
                 content.SelectionStart = 0;
