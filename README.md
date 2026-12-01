@@ -19,7 +19,9 @@ Published builds and release notes are available on the [Releases](https://githu
 Starting with v0.2.0, releases include two Windows x64 packages:
 
 - `MediaM8-<version>-win-x64-setup.exe`: Windows installer, Start menu shortcut and uninstall support.
-- `MediaM8-<version>-win-x64-portable.zip`: extract and run without installing. Keep the portable marker beside the executable.
+- `MediaM8-<version>-win-x64-portable.zip`: extract and run without installing Media M8. Keep the portable marker beside the executable.
+
+**Required for both distributions since v0.5.0:** install [Microsoft .NET 10 Desktop Runtime (Windows x64)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) directly from Microsoft if it is not already installed. Choose Desktop Runtime, not the SDK or ASP.NET runtime. The installer checks the prerequisite and opens Microsoft's download page on request. Install .NET before updating from v0.4.0 or earlier, especially before using the old portable updater.
 
 ## Features
 
@@ -163,8 +165,4 @@ See [SECURITY.md](SECURITY.md).
 
 Media M8's own source code is licensed under the [MIT License](LICENSE).
 
-The self-contained Windows application also contains Microsoft .NET components, subject to their applicable separate terms. The reviewed .NET 10.0.15 licence and notice inventory is in [licenses/dotnet-10.0.15](licenses/dotnet-10.0.15/README.txt). Both distributions carry these files in `dotnet-licenses`; the running application also carries readable copies in **Help → About Media M8 → Bundled .NET licences**, including after an executable-only portable upgrade. See Microsoft's [Windows runtime licence information](https://github.com/dotnet/core/blob/main/license-information-windows.md), [.NET Library License](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) and [privacy statement](https://go.microsoft.com/fwlink/?LinkID=824704).
-
-The bundled Windows .NET runtime may include runtime diagnostic information in Windows Error Reporting crash reports. Depending on Windows settings and policy, these reports may be sent to Microsoft. See [Microsoft's privacy statement](https://go.microsoft.com/fwlink/?LinkID=824704) and [Windows Error Reporting guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-client/system-management-components/windows-error-reporting-diagnostics-enablement-guidance). Media M8 does not change Windows diagnostic settings. Do not treat this notice as a complete audit of network activity or crash-report contents.
-
-Release packaging checks the reviewed licence hashes and build evidence. A runtime version/pack mismatch requires a new inventory review before publishing. See [RELEASE.md](RELEASE.md). The current candidate inventory is a technical step, not a complete determination of redistribution rights; the remaining Microsoft terms and agreement flow must be resolved before release.
+The executable includes the native .NET apphost. The reviewed MIT host license and notices are supplied in `dotnet-licenses` and readable offline in **Help → About Media M8 → Bundled .NET host licences**. Microsoft supplies the separately installed desktop runtime under its own applicable terms. Media M8 does not redistribute or install that runtime. See [Windows .NET licensing information](https://github.com/dotnet/core/blob/main/license-information-windows.md). Windows diagnostic reporting remains governed by Windows settings and Microsoft's [privacy statement](https://go.microsoft.com/fwlink/?LinkID=824704); Media M8 does not change those settings.
