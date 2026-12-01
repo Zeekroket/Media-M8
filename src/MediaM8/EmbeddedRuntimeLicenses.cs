@@ -36,6 +36,13 @@ internal static class EmbeddedRuntimeLicenses
 
         try
         {
+            // A bundled CoreCLR would expose no physical core-library location.
+            // Require the core library to be loaded from a separate installation.
+            var coreLibrary = typeof(object).Assembly.Location;
+            if (string.IsNullOrEmpty(coreLibrary) ||
+                string.Equals(Path.GetDirectoryName(coreLibrary), AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Expected a separately installed .NET runtime.");
+
             var names = ResourceAssembly.GetManifestResourceNames()
                 .Where(name => name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(name => name, StringComparer.Ordinal);
