@@ -48,6 +48,7 @@ internal static class WindowLayout
 
     public static void Prepare(Form form, bool minimumClientSize = false)
     {
+        ApplicationWindowIcon.Apply(form);
         form.AutoScaleMode = AutoScaleMode.None;
         // Capture the authored geometry before native handles and DPI-dependent
         // layout can adjust it. Do not scale the already laid-out Form twice.
