@@ -86,8 +86,45 @@ try {
         Get-MediaM8RuntimeLicenseInventory -RepoRoot $fixture
     } '*Unexpected runtime license inventory contents*'
 
-    if ($passed -ne 9) { throw "Expected 9 runtime license checks, got $passed." }
-    Write-Host "$passed/9 runtime license tests passed."
+
+    # Exercise report validation without running a fixture executable.
+    $reportInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
+    $valid = @{ Files = $reportInventory } | ConvertTo-Json -Depth 4 -Compress
+    Assert-MediaM8EmbeddedLicenseReport -Json $valid -Inventory $reportInventory
+    $passed++
+    Write-Host 'PASS  Runtime licences: matching embedded report'
+
+    $short = @{ Files = @($reportInventory | Select-Object -First 4) } | ConvertTo-Json -Depth 4 -Compress
+    Assert-Throws 'missing embedded resource' {
+        Assert-MediaM8EmbeddedLicenseReport -Json $short -Inventory $reportInventory
+    } '*report structure or file count*'
+
+    $changed = $valid | ConvertFrom-Json
+    $changed.Files[0].SHA256 = '0' * 64
+    Assert-Throws 'changed embedded resource' {
+        Assert-MediaM8EmbeddedLicenseReport -Json ($changed | ConvertTo-Json -Depth 4) -Inventory $reportInventory
+    } '*Unexpected or changed embedded licence*'
+
+    $changed = $valid | ConvertFrom-Json
+    $changed.Files[0].Name = 'unexpected.txt'
+    Assert-Throws 'unexpected embedded resource' {
+        Assert-MediaM8EmbeddedLicenseReport -Json ($changed | ConvertTo-Json -Depth 4) -Inventory $reportInventory
+    } '*Unexpected or changed embedded licence*'
+
+    $changed = $valid | ConvertFrom-Json
+    $changed.Files[1] = $changed.Files[0]
+    Assert-Throws 'duplicate embedded resource' {
+        Assert-MediaM8EmbeddedLicenseReport -Json ($changed | ConvertTo-Json -Depth 4) -Inventory $reportInventory
+    } '*Duplicate embedded licence report entry*'
+
+    $changed = $valid | ConvertFrom-Json
+    $changed.Files[0].SHA256 = 'not-a-hash'
+    Assert-Throws 'invalid embedded resource digest' {
+        Assert-MediaM8EmbeddedLicenseReport -Json ($changed | ConvertTo-Json -Depth 4) -Inventory $reportInventory
+    } '*Invalid embedded licence report entry*'
+
+    if ($passed -ne 15) { throw "Expected 15 runtime license checks, got $passed." }
+    Write-Host "$passed/15 runtime license tests passed."
 }
 finally {
     if (Test-Path -LiteralPath $fixture) {
