@@ -1,5 +1,5 @@
-# Reviewed runtime notice inventory for the current Windows single-file release.
-# These files are a partial technical inventory; legal release acceptance is separate.
+# Reviewed MIT apphost notice inventory for the framework-dependent Windows release.
+# The separately installed desktop runtime is not part of this inventory.
 
 function Get-MediaM8RuntimeLicenseInventory {
     param([Parameter(Mandatory = $true)][string]$RepoRoot)
@@ -8,8 +8,6 @@ function Get-MediaM8RuntimeLicenseInventory {
     $expected = [ordered]@{
         'NETCore-LICENSE.txt' = 'd7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b'
         'NETCore-THIRD-PARTY-NOTICES.txt' = '6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21'
-        'WindowsDesktop-LICENSE.txt' = 'a89886665765362eb77e0f8e26602c924520041d1711b2eedc136434fe4d01ab'
-        'WinForms-THIRD-PARTY-NOTICES.txt' = '2ffe89f325685881e9fb3a64451632abe784db07a193a2633b241ea8d85e7a85'
         'README.txt' = $null
     }
 
@@ -49,7 +47,8 @@ function Assert-MediaM8RuntimeLicenseBuild {
     }
     $stamp = Get-Content -LiteralPath $stampPath -Raw | ConvertFrom-Json
     $appHash = (Get-FileHash -LiteralPath $Executable -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($stamp.RuntimeVersion -cne '10.0.15' -or
+    if ($stamp.DistributionModel -cne 'framework-dependent' -or
+        $stamp.HostVersion -cne '10.0.15' -or
         $stamp.ExecutableSHA256 -cne $appHash -or
         @($stamp.Files).Count -ne $inventory.Count) {
         throw 'Runtime license build evidence does not match the application. Rebuild Media M8.'
