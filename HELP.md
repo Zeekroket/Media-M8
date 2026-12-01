@@ -203,7 +203,7 @@ Custom presets store only the format and its selected quality, not the link, des
 **Help**
 - **Media M8 Help** — opens this page.
 - **Check for Updates** — checks GitHub Releases for a newer stable version. Media M8 checks quietly shortly after startup if no successful check has been recorded in the past seven days. The last successful check and its result are remembered separately for installed and portable copies, including across restarts. Manual checks remain available at any time. If a newer stable release is available, **Update available** appears in the menu bar; click it for release information. Media M8 never installs an update automatically.
-- **About Media M8** — shows version and project information.
+- **About Media M8** — shows version and project information. Choose **Bundled .NET licences** to read the embedded runtime licence and notice inventory without an Internet connection. The separate `dotnet-licenses` directory in new installer and portable packages carries readable copies. An existing portable copy updated through the executable-only updater may not have this directory or may retain older copies; the About viewer shows the inventory carried by the running executable. The Media M8 MIT license does not replace the applicable [Microsoft .NET Library License](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm).
 
 ## Dialog appearance
 
