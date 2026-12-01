@@ -12,7 +12,7 @@ Contributions to Media M8 are welcome.
 
 ## Choose the simplest viable solution
 
-This is a mandatory decision checkpoint for non-trivial work, not an extra ceremony for routine fixes.
+Follow the [shared M8 decision standard](https://github.com/Zeekroket/M8/blob/main/docs/STANDARDS.md#choose-the-simplest-viable-solution) (adoption: [M8 #14](https://github.com/Zeekroket/M8/pull/14)). The central standard is authoritative for solution selection. This local mandatory decision checkpoint applies to non-trivial work, even if the central private repository is unavailable, and is not an extra ceremony for routine fixes.
 
 Before implementation or extensive investigation:
 
