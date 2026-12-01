@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = '0.4.0',
+    [string]$Version = '0.5.0',
     [switch]$Sign,
     [string]$CertificateSubject = 'CN=Zeekroket',
     [string]$TimestampServer = 'http://timestamp.digicert.com',
