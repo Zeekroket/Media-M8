@@ -118,7 +118,7 @@ catch {
 }
 ```
 
-Run the deterministic regression tests (128 application tests plus build-preflight checks; no live downloads or real user settings are used):
+Run the deterministic regression tests (application tests plus build-preflight checks; no live downloads or real user settings are used):
 
 ```powershell
 .\scripts\test.ps1
