@@ -74,11 +74,15 @@ Assert-PatternValue (Join-Path $repoRoot 'installer\MediaM8.iss') '(?m)^AppVersi
 foreach ($script in @('build-installer.ps1', 'package.ps1', 'package-release.ps1')) {
     Assert-PatternValue (Join-Path $PSScriptRoot $script) '\[string\]\$Version\s*=\s*''([^'']+)''' $Version "$script default version"
 }
+. (Join-Path $PSScriptRoot 'runtime-licenses.ps1')
+$licenseInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
+Write-Host 'PASS: reviewed runtime license source hashes'
 Write-Host "PASS: source versions ($Version)"
 if ($Stage -eq 'Source') { return }
 
 Assert-FileVersion $app 'Application'
 Assert-Signature $app
+Assert-MediaM8RuntimeLicenseBuild -RepoRoot $repoRoot -Executable $app
 Write-Host 'PASS: application version and requested signature'
 if ($Stage -eq 'Build') { return }
 
@@ -87,20 +91,21 @@ Assert-Signature $setup
 Assert-File $zip
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $expectedEntries = @('MediaM8.exe', 'portable.flag', 'LICENSE', 'tools/README.txt', 'SHA256SUMS.txt')
+$expectedEntries += @($licenseInventory | ForEach-Object { 'dotnet-licenses/' + $_.Name })
 $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
 try {
     # Read the archive directly. Do not extract or run executables during preflight.
     # Windows PowerShell 5.1 may write backslashes in ZIP entry names.
     # Normalize only separators; keep exact allowlist and duplicate checks.
     $entries = @{}
-    $hasToolsDirectory = $false
+    $directoryEntries = @{}
     foreach ($entry in $archive.Entries) {
         $name = $entry.FullName.Replace('\', '/')
         if ($name.EndsWith('/')) {
-            if ($name -cne 'tools/' -or $hasToolsDirectory -or $entry.Length -ne 0) {
+            if (@('tools/', 'dotnet-licenses/') -cnotcontains $name -or $directoryEntries.ContainsKey($name) -or $entry.Length -ne 0) {
                 throw "Unexpected or duplicate archive directory: $($entry.FullName)"
             }
-            $hasToolsDirectory = $true
+            $directoryEntries.Add($name, $true)
             continue
         }
         if ($expectedEntries -cnotcontains $name -or $entries.ContainsKey($name)) {
@@ -134,6 +139,10 @@ try {
     }
     Assert-Equal 'Packaged application hash' $hashes['MediaM8.exe'] (Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant()
     Assert-Equal 'Packaged license hash' $hashes['LICENSE'] (Get-FileHash -LiteralPath (Join-Path $repoRoot 'LICENSE') -Algorithm SHA256).Hash.ToLowerInvariant()
+    foreach ($file in $licenseInventory) {
+        $name = 'dotnet-licenses/' + $file.Name
+        Assert-Equal "Packaged runtime license hash of $name" $hashes[$name] $file.SHA256
+    }
 }
 finally { $archive.Dispose() }
 
