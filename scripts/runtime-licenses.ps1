@@ -61,3 +61,87 @@ function Assert-MediaM8RuntimeLicenseBuild {
         }
     }
 }
+
+# Verify the actual embedded resource bytes reported by a trusted local build.
+# The report must have exactly the reviewed names and byte-exact SHA-256 values.
+function Assert-MediaM8EmbeddedLicenseReport {
+    param(
+        [Parameter(Mandatory = $true)][string]$Json,
+        [Parameter(Mandatory = $true)][object[]]$Inventory
+    )
+    $report = ConvertFrom-Json -InputObject $Json -ErrorAction Stop
+    if ($null -eq $report -or @($report.PSObject.Properties.Name).Count -ne 1 -or
+        @($report.PSObject.Properties.Name) -cnotcontains 'Files' -or
+        @($report.Files).Count -ne $Inventory.Count) {
+        throw 'Unexpected embedded licence report structure or file count.'
+    }
+    $seen = @{}
+    foreach ($entry in $report.Files) {
+        if ($null -eq $entry -or @($entry.PSObject.Properties.Name).Count -ne 2 -or
+            @($entry.PSObject.Properties.Name) -cnotcontains 'Name' -or
+            @($entry.PSObject.Properties.Name) -cnotcontains 'SHA256' -or
+            $entry.Name -isnot [string] -or $entry.SHA256 -isnot [string] -or
+            $entry.SHA256 -cnotmatch '^[0-9a-f]{64}$') {
+            throw 'Invalid embedded licence report entry.'
+        }
+        if ($seen.ContainsKey($entry.Name)) {
+            throw 'Duplicate embedded licence report entry.'
+        }
+        $matches = @($Inventory | Where-Object { $_.Name -ceq $entry.Name })
+        if ($matches.Count -ne 1 -or $matches[0].SHA256 -cne $entry.SHA256) {
+            throw "Unexpected or changed embedded licence: $($entry.Name)"
+        }
+        $seen.Add($entry.Name, $true)
+    }
+}
+
+# WinExe processes need explicit redirected standard handles. Do not rely on
+# PowerShell's native command waiting rules or launch the GUI accidentally.
+function Invoke-MediaM8EmbeddedLicenseProbe {
+    param(
+        [Parameter(Mandatory = $true)][string]$Executable,
+        [switch]$InvalidArguments
+    )
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.FileName = (Get-Item -LiteralPath $Executable -ErrorAction Stop).FullName
+    $start.WorkingDirectory = Split-Path -Parent $start.FileName
+    $start.Arguments = '--verify-embedded-licenses'
+    if ($InvalidArguments) { $start.Arguments += ' unexpected' }
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw 'Could not start embedded licence probe.' }
+        $output = $process.StandardOutput.ReadToEndAsync()
+        $errors = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(60000)) {
+            $process.Kill()
+            $process.WaitForExit()
+            throw 'Embedded licence probe timed out.'
+        }
+        if (-not $output.Wait(5000) -or -not $errors.Wait(5000)) {
+            throw 'Embedded licence probe output did not close.'
+        }
+        [PSCustomObject]@{
+            ExitCode = $process.ExitCode
+            Stdout = $output.Result
+            Stderr = $errors.Result
+        }
+    }
+    finally { $process.Dispose() }
+}
+
+function Assert-MediaM8EmbeddedLicenses {
+    param(
+        [Parameter(Mandatory = $true)][string]$Executable,
+        [Parameter(Mandatory = $true)][object[]]$Inventory
+    )
+    $result = Invoke-MediaM8EmbeddedLicenseProbe -Executable $Executable
+    if ($result.ExitCode -ne 0 -or $result.Stderr.Trim().Length -ne 0) {
+        throw "Embedded licence probe failed (exit $($result.ExitCode)): $($result.Stderr)"
+    }
+    Assert-MediaM8EmbeddedLicenseReport -Json $result.Stdout -Inventory $Inventory
+}
