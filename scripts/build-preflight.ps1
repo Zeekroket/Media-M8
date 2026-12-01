@@ -20,11 +20,11 @@ function Assert-MediaM8BuildTargetAvailable {
     }
 
     foreach ($candidate in $candidates) {
-        if ($candidate.ProcessName -ine $processName) {
-            continue
-        }
-
         try {
+            if ($candidate.ProcessName -ine $processName) {
+                continue
+            }
+
             $candidatePath = $candidate.Path
             if ([string]::IsNullOrWhiteSpace($candidatePath) -or
                 -not [System.IO.Path]::IsPathRooted($candidatePath)) {
