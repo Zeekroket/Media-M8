@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -36,11 +37,16 @@ internal static class EmbeddedRuntimeLicenses
 
         try
         {
-            // A bundled CoreCLR would expose no physical core-library location.
-            // Require the core library to be loaded from a separate installation.
-            var coreLibrary = typeof(object).Assembly.Location;
-            if (string.IsNullOrEmpty(coreLibrary) ||
-                string.Equals(Path.GetDirectoryName(coreLibrary), AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+            // The Windows framework-dependent host loads CoreCLR from the
+            // separately installed runtime. The static self-contained host
+            // does not load a separate coreclr.dll module.
+            using var process = Process.GetCurrentProcess();
+            var appDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+            bool externalCoreClr = process.Modules.Cast<ProcessModule>().Any(module =>
+                string.Equals(module.ModuleName, "coreclr.dll", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrEmpty(module.FileName) &&
+                !string.Equals(Path.GetDirectoryName(module.FileName), appDirectory, StringComparison.OrdinalIgnoreCase));
+            if (!externalCoreClr)
                 throw new InvalidDataException("Expected a separately installed .NET runtime.");
 
             var names = ResourceAssembly.GetManifestResourceNames()
@@ -68,7 +74,7 @@ internal static class EmbeddedRuntimeLicenses
             return 0;
         }
         catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is InvalidOperationException
-            || ex is UnauthorizedAccessException || ex is CryptographicException)
+            || ex is UnauthorizedAccessException || ex is CryptographicException || ex is System.ComponentModel.Win32Exception)
         {
             Console.Error.WriteLine("Embedded licence verification failed: " + ex.Message);
             return 1;
