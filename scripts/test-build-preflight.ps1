@@ -53,7 +53,7 @@ $tests = @(
             $alternate = Join-Path (Split-Path -Parent $target) '..\dist\MEDIAM8.EXE'
             $fixtures = @(
                 (New-ProcessFixture 32 $alternate)
-                (New-ProcessFixture 31 $target.ToUpperInvariant())
+                (New-ProcessFixture 31 ($target.ToUpperInvariant()))
                 (New-ProcessFixture 33 $other)
             )
             Assert-Blocked { Assert-MediaM8BuildTargetAvailable -TargetPath $target -GetProcesses { $fixtures } } $target '31, 32'
@@ -110,7 +110,7 @@ $tests = @(
             if (-not $message -or
                 -not $message.Contains("the target executable is still running: $actualPath") -or
                 $message -notmatch '\(PID: ([0-9, ]+)\)' -or
-                ($Matches[1] -split ', ' -notcontains [string]$PID)) {
+                (($Matches[1] -split ', ') -notcontains [string]$PID)) {
                 throw "Expected the actual running PowerShell PID $PID to be detected."
             }
         }
