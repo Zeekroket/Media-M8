@@ -35,6 +35,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "..\dist\MediaM8.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\licenses\dotnet-10.0.15\*.txt"; DestDir: "{app}\dotnet-licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Media M8"; Filename: "{app}\MediaM8.exe"; WorkingDir: "{app}"
