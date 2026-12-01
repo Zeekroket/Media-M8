@@ -30,6 +30,9 @@ if (-not (Test-Path -LiteralPath $project)) {
     throw "Project file is missing: $project"
 }
 
+. (Join-Path $PSScriptRoot 'runtime-licenses.ps1')
+$licenseInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
+
 New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
 @(
@@ -101,5 +104,16 @@ if ($Sign) {
 
     Write-Host 'Signature verified.'
 }
+
+$currentLicenseInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
+if (($licenseInventory | ConvertTo-Json -Compress) -cne ($currentLicenseInventory | ConvertTo-Json -Compress)) {
+    throw 'Runtime license inputs changed during build. Rebuild Media M8.'
+}
+$stamp = [ordered]@{
+    RuntimeVersion = '10.0.15'
+    ExecutableSHA256 = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+    Files = $currentLicenseInventory
+}
+$stamp | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $distDir 'MediaM8.license-inputs.json') -Encoding UTF8
 
 Get-FileHash -LiteralPath $output -Algorithm SHA256 | Format-List
