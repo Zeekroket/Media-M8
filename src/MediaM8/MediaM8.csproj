@@ -49,7 +49,7 @@
       <Output TaskParameter="Items" ItemName="_ReviewedAppHostHash" />
     </GetFileHash>
     <WriteLinesToFile File="$(IntermediateOutputPath)MediaM8.bundle-inputs.txt"
-                      Lines="Host|$(AppHostSourcePath);HostSHA256|@(_ReviewedAppHostHash->'%(FileHash)');@(FilesToBundle->'File|%(RelativePath)|%(FullPath)')"
+                      Lines="Host|$(AppHostSourcePath);@(_ReviewedAppHostHash->'HostSHA256|%(FileHash)');@(FilesToBundle->'File|%(RelativePath)|%(FullPath)')"
                       Overwrite="true"
                       Encoding="UTF-8" />
     <Message Text="Verified framework-dependent apphost and application-only bundle inputs. Host SHA256: @(_ReviewedAppHostHash->'%(FileHash)')" Importance="high" />
