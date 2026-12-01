@@ -64,7 +64,7 @@ function Get-StreamHash($Stream) {
 # Fail before expensive packaging if source versions disagree.
 Assert-PatternValue (Join-Path $repoRoot 'src\MediaM8\AppInfo.cs') 'const\s+string\s+Version\s*=\s*"([^"]+)"' $Version 'AppInfo.Version'
 [xml]$project = Get-Content -LiteralPath (Join-Path $repoRoot 'src\MediaM8\MediaM8.csproj') -Raw
-foreach ($pair in @(@('Version', $Version), @('FileVersion', "$Version.0"), @('AssemblyVersion', "$Version.0"))) {
+foreach ($pair in @(@('Version', $Version), @('FileVersion', "$Version.0"), @('AssemblyVersion', "$Version.0"), @('SelfContained', 'false'), @('PublishSingleFile', 'true'), @('AppHostDotNetSearch', 'Global'), @('RollForward', 'LatestPatch'))) {
     $nodes = @($project.SelectNodes("//PropertyGroup/$($pair[0])"))
     if ($nodes.Count -ne 1) { throw "Project $($pair[0]) must be defined exactly once." }
     Assert-Equal "Project $($pair[0])" $nodes[0].InnerText $pair[1]
@@ -76,7 +76,7 @@ foreach ($script in @('build-installer.ps1', 'package.ps1', 'package-release.ps1
 }
 . (Join-Path $PSScriptRoot 'runtime-licenses.ps1')
 $licenseInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
-Write-Host 'PASS: reviewed runtime license source hashes'
+Write-Host 'PASS: reviewed MIT apphost license source hashes'
 Write-Host "PASS: source versions ($Version)"
 if ($Stage -eq 'Source') { return }
 
