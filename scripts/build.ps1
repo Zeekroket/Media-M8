@@ -44,20 +44,36 @@ New-Item -ItemType Directory -Path $distDir -Force | Out-Null
     Remove-Item -LiteralPath (Join-Path $distDir $_) -Force -ErrorAction SilentlyContinue
 }
 
+$publishDir = Join-Path ([System.IO.Path]::GetTempPath()) ('MediaM8-Publish-' + [guid]::NewGuid())
 $publishArgs = @(
     'publish',
     $project,
     '--configuration', 'Release',
     '--runtime', 'win-x64',
     '--self-contained', 'false',
-    '--output', $distDir,
+    '--output', $publishDir,
     '-p:PublishSingleFile=true',
     '-p:PublishTrimmed=false'
 )
 
-& $dotnet.Source @publishArgs
-if ($LASTEXITCODE -ne 0) {
-    throw "dotnet publish failed with exit code $LASTEXITCODE."
+try {
+    & $dotnet.Source @publishArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet publish failed with exit code $LASTEXITCODE."
+    }
+    $published = @(Get-ChildItem -LiteralPath $publishDir -Force)
+    if ($published.Count -ne 1 -or $published[0].PSIsContainer -or $published[0].Name -cne 'MediaM8.exe') {
+        throw 'Expected only the framework-dependent MediaM8.exe in the publish directory.'
+    }
+    if ($published[0].Length -gt 10MB) {
+        throw 'Unexpected application size; verify that no runtime was bundled.'
+    }
+    Copy-Item -LiteralPath $published[0].FullName -Destination $output -Force
+}
+finally {
+    if (Test-Path -LiteralPath $publishDir) {
+        Remove-Item -LiteralPath $publishDir -Recurse -Force
+    }
 }
 
 if (-not (Test-Path -LiteralPath $output)) {
