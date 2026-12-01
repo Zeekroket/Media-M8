@@ -13,9 +13,7 @@ internal static class EmbeddedRuntimeLicenses
     [
         "README.txt",
         "NETCore-LICENSE.txt",
-        "NETCore-THIRD-PARTY-NOTICES.txt",
-        "WindowsDesktop-LICENSE.txt",
-        "WinForms-THIRD-PARTY-NOTICES.txt"
+        "NETCore-THIRD-PARTY-NOTICES.txt"
     ];
 
     private static Assembly ResourceAssembly => typeof(EmbeddedRuntimeLicenses).Assembly;
