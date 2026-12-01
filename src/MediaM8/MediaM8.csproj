@@ -22,6 +22,12 @@
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\licenses\dotnet-10.0.15\*.txt"
+                      LogicalName="MediaM8.RuntimeLicenses.%(Filename)%(Extension)"
+                      WithCulture="false" />
+  </ItemGroup>
+
   <!-- Release evidence only: record the resolved inputs immediately before bundling.
        The report stays in obj and is not included in the published application. -->
   <Target Name="CaptureMediaM8RuntimeDistributionInputs"
@@ -31,6 +37,15 @@
            Text="The resolved single-file host is missing; runtime distribution evidence cannot be captured." />
     <Error Condition="'@(FilesToBundle)' == ''"
            Text="The resolved single-file bundle inputs are missing; runtime distribution evidence cannot be captured." />
+    <ItemGroup>
+      <_MediaM8CoreRuntimeAsset Include="@(RuntimePackAsset)" Condition="'%(RuntimePackAsset.NuGetPackageId)' == 'Microsoft.NETCore.App.Runtime.win-x64'" />
+      <_MediaM8DesktopRuntimeAsset Include="@(RuntimePackAsset)" Condition="'%(RuntimePackAsset.NuGetPackageId)' == 'Microsoft.WindowsDesktop.App.Runtime.win-x64'" />
+      <_MediaM8UnreviewedRuntimeAsset Include="@(RuntimePackAsset)" Condition="'%(RuntimePackAsset.NuGetPackageVersion)' != '10.0.15' or ('%(RuntimePackAsset.NuGetPackageId)' != 'Microsoft.NETCore.App.Runtime.win-x64' and '%(RuntimePackAsset.NuGetPackageId)' != 'Microsoft.WindowsDesktop.App.Runtime.win-x64')" />
+    </ItemGroup>
+    <Error Condition="'@(_MediaM8CoreRuntimeAsset)' == '' or '@(_MediaM8DesktopRuntimeAsset)' == '' or '@(_MediaM8UnreviewedRuntimeAsset)' != ''"
+           Text="Resolved runtime assets differ from the reviewed .NET 10.0.15 license inventory. Review and update the license inventory before publishing." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SingleFileHostSourcePath)', '(?i)[\\/]microsoft\.netcore\.app\.host\.win-x64[\\/]10\.0\.15[\\/]'))"
+           Text="Resolved single-file host differs from the reviewed .NET 10.0.15 license inventory." />
     <WriteLinesToFile File="$(IntermediateOutputPath)MediaM8.bundle-inputs.txt"
                       Lines="Host|$(SingleFileHostSourcePath);@(FilesToBundle->'File|%(RelativePath)|%(FullPath)')"
                       Overwrite="true"
