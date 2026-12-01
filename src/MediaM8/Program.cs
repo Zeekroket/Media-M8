@@ -11,6 +11,13 @@ internal static class Program
     [STAThread]
     private static void Main(string[] commandLineArgs)
     {
+        if (commandLineArgs.Length > 0 &&
+            commandLineArgs[0] == EmbeddedRuntimeLicenses.VerifyArgument)
+        {
+            Environment.ExitCode = EmbeddedRuntimeLicenses.Verify(commandLineArgs);
+            return;
+        }
+
         _ = SetCurrentProcessExplicitAppUserModelID("Zeekroket.MediaM8");
 
         // Render native controls at the system DPI instead of bitmap scaling.
