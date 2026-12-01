@@ -85,9 +85,9 @@ See [Application data in Help](HELP.md#application-data) for upgrading existing 
 
 ## Application runtime
 
-Media M8 is built as a self-contained .NET 10 Windows application for x64 Windows.
+Media M8 is a framework-dependent .NET 10 single-file application for x64 Windows.
 
-The published `MediaM8.exe` does not require PowerShell and does not require a separately installed .NET runtime on the end user's computer.
+The published `MediaM8.exe` requires the separately installed Microsoft .NET 10 Desktop Runtime (x64), including compatible servicing patches. It does not contain the runtime or require PowerShell.
 
 ## Development
 
