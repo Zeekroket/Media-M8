@@ -21,7 +21,7 @@ if ($InstallOnHostedRunner) {
         $env:RUNNER_OS -cne 'Windows' -or -not $env:RUNNER_TEMP) {
         throw 'Installer payload testing is restricted to disposable GitHub-hosted Windows runners.'
     }
-    # This unattended test is only for the existing MIT-only installer.
+    # This unattended test is only for the MIT-only application installer.
     # A future agreement flow requires a separate review of this test.
     $iss = Get-Content -LiteralPath (Join-Path $repoRoot 'installer\MediaM8.iss') -Raw
     if ([regex]::Matches($iss, '(?m)^LicenseFile=\.\.\\LICENSE\r?$').Count -ne 1) {
