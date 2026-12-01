@@ -11,6 +11,10 @@ $project = Join-Path $repoRoot 'src\MediaM8\MediaM8.csproj'
 $distDir = Join-Path $repoRoot 'dist'
 $output = Join-Path $distDir 'MediaM8.exe'
 
+# Check before creating or modifying any build output.
+. (Join-Path $PSScriptRoot 'build-preflight.ps1')
+Assert-MediaM8BuildTargetAvailable -TargetPath $output
+
 $dotnet = Get-Command 'dotnet.exe' -ErrorAction SilentlyContinue
 if (-not $dotnet) {
     throw '.NET 10 SDK is required to build Media M8.'

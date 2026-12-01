@@ -103,7 +103,22 @@ To build and sign with the configured development code-signing certificate:
 .\scripts\build.ps1 -Sign
 ```
 
-Run the deterministic regression tests (no live downloads or real user settings are used):
+Before building, close any running instance of the exact executable in this repository's `dist\MediaM8.exe`. The build preflight checks running process names and executable paths before changing any output. A confirmed match aborts with the target path and PID(s); close that instance normally and retry. Copies running from other paths do not block the build. No processes are stopped and no user data is removed by the preflight. If Windows does not expose a process path, the script warns rather than guessing; filesystem aliases, other locks, access errors or processes started after the check can still cause normal publish failures.
+
+For a signed local test, paste the following as one block (not separate commands at the prompt). A test or build failure prevents launch of the existing executable.
+
+```powershell
+try {
+    & .\scripts\test.ps1
+    & .\scripts\build.ps1 -Sign
+    Start-Process -FilePath .\dist\MediaM8.exe
+}
+catch {
+    throw
+}
+```
+
+Run the deterministic regression tests (application tests plus build-preflight checks; no live downloads or real user settings are used):
 
 ```powershell
 .\scripts\test.ps1
