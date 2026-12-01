@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Abort developer builds before publishing when the exact target MediaM8.exe is running; report the path and PID(s), without stopping processes or changing user data.
 - Use the existing Media M8 application icon consistently for application-owned windows without changing native dialogs or deliberately hidden icons.
 
 ## [0.4.0]
