@@ -14,11 +14,16 @@ internal static class RuntimeToolManager
 
     public static RuntimeToolPaths GetToolPaths(string toolsDirectory)
     {
-        return new RuntimeToolPaths(
-            FindLocalTool(toolsDirectory, "yt-dlp.exe"),
-            FindLocalTool(toolsDirectory, "ffmpeg.exe"),
-            FindLocalTool(toolsDirectory, "ffprobe.exe"),
-            FindLocalTool(toolsDirectory, "deno.exe"));
+        var ytDlp = RuntimeToolRecovery.IsPending(toolsDirectory, RuntimeToolKind.YtDlp)
+            ? null : FindLocalTool(toolsDirectory, "yt-dlp.exe");
+        var ffmpeg = RuntimeToolRecovery.IsPending(toolsDirectory, RuntimeToolKind.FFmpeg)
+            ? null : FindLocalTool(toolsDirectory, "ffmpeg.exe");
+        var ffprobe = RuntimeToolRecovery.IsPending(toolsDirectory, RuntimeToolKind.FFmpeg)
+            ? null : FindLocalTool(toolsDirectory, "ffprobe.exe");
+        var deno = RuntimeToolRecovery.IsPending(toolsDirectory, RuntimeToolKind.Deno)
+            ? null : FindLocalTool(toolsDirectory, "deno.exe");
+        if (ffmpeg is null || ffprobe is null) ffmpeg = ffprobe = null;
+        return new RuntimeToolPaths(ytDlp, ffmpeg, ffprobe, deno);
     }
 
     public static IReadOnlyList<string> GetMissingTools(RuntimeToolPaths paths)
@@ -68,7 +73,8 @@ internal static class RuntimeToolManager
         bool forceRefresh,
         CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(toolsDirectory);
+        using var toolUse = RuntimeToolUse.Open(toolsDirectory, exclusive: true);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var tempDirectory = Path.Combine(
             Path.GetTempPath(),
@@ -84,10 +90,14 @@ internal static class RuntimeToolManager
 
         try
         {
+            foreach (var kind in Enum.GetValues<RuntimeToolKind>())
+                RuntimeToolRecovery.Recover(toolsDirectory, kind, message => Report(logger, progress, message));
+
             async Task AcquireGroupAsync(RuntimeToolKind kind)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var source = RuntimeToolSource.For(kind);
-                if (!forceRefresh && source.Members.All(name => File.Exists(Path.Combine(toolsDirectory, name))))
+                if (!forceRefresh && source.Members.All(name => FindLocalTool(toolsDirectory, name) is not null))
                     return;
 
                 Report(logger, progress, forceRefresh
@@ -101,13 +111,17 @@ internal static class RuntimeToolManager
                         else
                             ReportDownloadProgress(name, downloaded, total, logger, progress, completed);
                     }, cancellationToken);
-                RuntimeToolAcquisition.Activate(acquired, toolsDirectory, cancellationToken);
+                RuntimeToolAcquisition.Activate(acquired, toolsDirectory, cancellationToken,
+                    message => Report(logger, progress, message));
                 Report(logger, progress, $"{source.DisplayName} installed and verified.");
             }
 
             await AcquireGroupAsync(RuntimeToolKind.YtDlp);
             await AcquireGroupAsync(RuntimeToolKind.FFmpeg);
             await AcquireGroupAsync(RuntimeToolKind.Deno);
+
+            if (GetMissingTools(GetToolPaths(toolsDirectory)).Count != 0)
+                throw new InvalidOperationException("Required tools are unavailable; retry setup/update.");
 
             Report(
                 logger,
@@ -155,7 +169,8 @@ internal static class RuntimeToolManager
     private static string? FindLocalTool(string directory, string fileName)
     {
         var path = Path.Combine(directory, fileName);
-        return File.Exists(path) ? Path.GetFullPath(path) : null;
+        try { return RuntimeToolRecovery.RegularFileExists(path) ? Path.GetFullPath(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static void ReportDownloadProgress(
