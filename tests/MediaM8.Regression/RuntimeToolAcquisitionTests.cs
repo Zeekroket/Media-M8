@@ -304,8 +304,7 @@ internal static class RuntimeToolAcquisitionTests
                 Throws<OperationCanceledException>(() => RuntimeToolAcquisition.Activate(acquired, tools, cts.Token));
                 Equal("old", File.ReadAllText(Path.Combine(tools, "yt-dlp.exe")));
                 Equal(false, Directory.Exists(Path.Combine(tools, "provenance")));
-            }))
-,
+            })),
         ("Tools recovery: restore members and receipt after every partial replacement boundary", () =>
         {
             foreach (var boundary in new[] { 0, 1, 2 })
@@ -394,7 +393,9 @@ internal static class RuntimeToolAcquisitionTests
                     return new ToolActivationEntry(Hash(old), Hash(Encoding.UTF8.GetBytes("candidate-" + i)));
                 }).ToArray();
                 var record = new ToolActivationRecord(1, "ffmpeg", id, entries);
-                File.WriteAllText(Path.Combine(tools, ".mediam8-ffmpeg-activation.json"), JsonSerializer.Serialize(record));
+                var serialized = JsonSerializer.Serialize(record);
+                File.WriteAllText(Path.Combine(workspace, "record.json"), serialized);
+                File.WriteAllText(Path.Combine(tools, ".mediam8-ffmpeg-activation.json"), serialized);
                 File.WriteAllText(targets[0], "candidate-0");
                 Equal<string?>(null, RuntimeToolManager.GetToolPaths(tools).FFmpeg);
                 RuntimeToolRecovery.Recover(tools, RuntimeToolKind.FFmpeg);
@@ -462,6 +463,38 @@ internal static class RuntimeToolAcquisitionTests
                     Throws<InvalidOperationException>(() => RuntimeToolUse.Open(tools, exclusive: true).Dispose());
                 }
                 using var reader = RuntimeToolUse.Open(tools, exclusive: false);
+            })),
+        ("Tools recovery: receipt path conflict preserves existing executables", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var acquired = Pair(stage);
+                SeedPair(tools);
+                File.Delete(Receipt(tools));
+                Directory.CreateDirectory(Receipt(tools));
+                File.WriteAllText(Path.Combine(Receipt(tools), "keep.txt"), "keep");
+                Throws<IOException>(() => RuntimeToolAcquisition.Activate(acquired, tools, CancellationToken.None));
+                Equal("old-a", File.ReadAllText(Path.Combine(tools, "ffmpeg.exe")));
+                Equal("old-b", File.ReadAllText(Path.Combine(tools, "ffprobe.exe")));
+                Equal("keep", File.ReadAllText(Path.Combine(Receipt(tools), "keep.txt")));
+                Equal(false, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+            })),
+        ("Tools recovery: owned cleanup leaves unrelated workspace files intact", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var acquired = Pair(stage);
+                SeedPair(tools);
+                string? unrelated = null;
+                RuntimeToolAcquisition.Activate(acquired, tools, CancellationToken.None,
+                    afterReplacement: i =>
+                    {
+                        if (i != 0) return;
+                        var directory = Directory.GetDirectories(tools, ".mediam8-activation-*").Single();
+                        unrelated = Path.Combine(directory, "user.txt");
+                        File.WriteAllText(unrelated, "keep");
+                    });
+                Equal("keep", File.ReadAllText(unrelated!));
+                Equal("new-a", File.ReadAllText(Path.Combine(tools, "ffmpeg.exe")));
+                Equal(false, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
             })),
         ("Tools recovery: incomplete legacy pair is not returned for execution", () =>
             WithDirectory((stage, tools) =>
