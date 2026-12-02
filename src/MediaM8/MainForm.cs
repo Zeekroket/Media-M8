@@ -37,7 +37,7 @@ internal sealed class MainForm : Form
     private readonly CancellationTokenSource _updateCancellation = new();
     private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromDays(7);
     private static string UpdateCachePath =>
-        Path.Combine(AppPaths.DataDirectory, "update-check.json");
+        AppPaths.UpdateCachePath;
     private DateTimeOffset? _lastSuccessfulUpdateCheckUtc;
     private sealed record UpdateCheckCache(
         DateTimeOffset CheckedAtUtc,
@@ -1200,7 +1200,7 @@ internal sealed class MainForm : Form
 
         try
         {
-            Directory.CreateDirectory(AppPaths.DataDirectory);
+            Directory.CreateDirectory(AppPaths.CacheDirectory);
             File.WriteAllText(
                 UpdateCachePath,
                 JsonSerializer.Serialize(new UpdateCheckCache(now, result)));
