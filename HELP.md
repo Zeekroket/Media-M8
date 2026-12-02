@@ -34,11 +34,17 @@ You can check or refresh these components later through **Tools → Check downlo
 
 ## Application data
 
-The portable ZIP includes a file named `portable.flag`. Keep that file next to `MediaM8.exe`. Tools, logs and appearance settings are stored in the portable folder.
+The portable ZIP includes a file named `portable.flag`. Keep that file next to `MediaM8.exe`. The portable folder is the product storage root; durable settings, presets, history and queue live in `data/`, rebuildable update metadata in `cache/`, external tools in `tools/` and diagnostics in `logs/`.
 
-Without the marker, Media M8 uses installed mode and stores tools, logs and settings under `%LOCALAPPDATA%\Media M8`. The download destination remains whatever you choose in **Save to**.
+Without the marker, Media M8 uses installed mode with the same logical layout under `%LOCALAPPDATA%\Media M8`. The download destination remains whatever you choose in **Save to**.
 
-When upgrading an older portable copy in place, keep its existing tools and logs and add an empty `portable.flag` beside the executable before starting the new version. Alternatively, extract the new portable ZIP over the existing copy, keeping your data. Older versions stored appearance settings under `%LOCALAPPDATA%\Media M8\settings.json`. To retain that appearance in a portable copy, copy that file next to the executable if there is no local settings file yet. Installed mode keeps using the existing per-user settings.
+### Upgrading existing application data
+
+Close all Media M8 copies, including older versions, and back up the entire applicable product storage root before upgrading. Keep the portable marker beside the executable. On normal startup, Media M8 moves the known root-level settings, presets, history and queue JSON files into `data/` without rewriting or overwriting them. It moves the old update cache into `cache/` when possible. Existing tools, logs, distribution files, media, download archives and unrelated files stay in place. Known inactive empty legacy coordination files may be removed; other legacy coordination and recovery files are retained. The `data/storage.lock` file coordinates new-version startup and migration; its presence alone does not mean the application is running.
+
+If a durable file is invalid, locked, inaccessible, or present at both the old and new locations, startup stops with an explanation instead of choosing or resetting data. Close all copies, back up both locations and deliberately resolve conflicts before restarting. A partially completed migration can continue on restart; already moved files remain in `data/`. Cache conflicts or failures are logged and do not prevent access to healthy durable state; the old cache is retained where possible and the new cache is refreshed normally. Direct directory/file links in managed migration paths are refused; this is not a security sandbox or a guarantee against arbitrary concurrent path changes.
+
+Installed and portable state remains independent. Older versions do not recognize the new paths. Do not run older and newer executables against the same storage root concurrently: older versions do not participate in the new migration lease, and detection of active legacy copies is not exhaustive. For downgrade or manual rollback, close all copies and back up both locations; restore the chosen compatible backup, or deliberately move the current known JSON files from `data/` to their old root locations without overwriting conflicting files. The cache may be refreshed. Older portable appearance settings under the installed root are not imported automatically. Do not copy coordination files as live state.
 
 Existing data is not automatically moved or deleted.
 
@@ -48,14 +54,14 @@ Treat application data, downloaded media and diagnostics as private. Media M8 us
 
 | Local data | Contents and retention |
 | --- | --- |
-| `settings.json` | Appearance, selected destination, format and quality preferences; retained until changed or removed. |
-| `presets.json` | Named format/quality presets; retained until explicitly removed. |
-| `queue.json` | Original URLs, titles, output paths, request options, order and paused/waiting/stopped state needed for explicit resume/retry; saved as the queue changes. |
-| `history.json` | Original URLs, titles, destinations, request options, timestamps and recorded outcomes; retained until explicitly cleared. |
+| `data/settings.json` | Appearance, selected destination, format and quality preferences; retained until changed or removed. |
+| `data/presets.json` | Named format/quality presets; retained until explicitly removed. |
+| `data/queue.json` | Original URLs, titles, output paths, request options, order and paused/waiting/stopped state needed for explicit resume/retry; saved as the queue changes. |
+| `data/history.json` | Original URLs, titles, destinations, request options, timestamps and recorded outcomes; retained until explicitly cleared. |
 | History CSV | Explicitly exported copy of the selected history view; contains original links and paths. You choose where to save it and how to retain or share it. |
 | `logs/MediaM8-*.log` | Session timestamps, technical context, tool output, errors, local paths and potentially titles/identifiers; retained unless you explicitly clean up eligible old logs or manage files yourself. |
 | `tools/` | Executables, release/asset provenance receipts and temporary recovery state when necessary; no media history intended in receipts. |
-| `update-check.json` | Last successful application release check time, version and release URL, refreshed by subsequent successful checks. |
+| `cache/update-check.json` | Last successful application release check time, version and release URL, refreshed by subsequent successful checks. |
 | Selected download folder | Media, partial output and optional `downloaded.txt` extractor/media identifiers; retained independently of history and logs. |
 | Temporary workspaces and lock files | Tool/application update, storage and export staging or coordination; cleanup is scoped to owned files. Failed or interrupted work can leave files for recovery. |
 
@@ -182,7 +188,7 @@ When **Update available** appears, click it or use **Help → Check for Updates*
 After the download, confirm the update or choose Cancel. Finish the active download and pause any waiting queue before updating. Queue changes must be saved before updating.
 
 - **Installed:** Media M8 closes and opens the Windows installer. Complete the installation using its normal prompts.
-- **Portable:** Media M8 closes, replaces its executable and restarts. Existing tools, logs, settings, saved queue and the portable marker are kept. If replacement fails, the updater reports the problem and attempts to restore the original executable.
+- **Portable:** Media M8 closes, replaces its executable and restarts. Existing tools, logs, settings, saved queue and the portable marker are preserved; normal startup applies any required application data migration. If replacement fails, the updater reports the problem and attempts to restore the original executable.
 
 Both update modes wait for Media M8 to close before applying the verified package. Cancelling the installer lets you reopen the existing application. The update helper removes its temporary files when safe; a helper executable that is still in use is cleaned on a later start. Abandoned marked update workspaces are cleaned after one day. Recovery backups and unrelated files are preserved.
 

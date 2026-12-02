@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Organize durable application state under `data/` and update metadata under `cache/`, with non-overwriting legacy migration, recovery guidance and unchanged tools, logs and download destinations.
 - Resolve download tools and their checksums from one upstream release snapshot, verify exact asset sizes and SHA-256 digests before installation, and save local tool provenance receipts.
 - Preserve previous download-tool groups and verification receipts during replacement, recover interrupted or failed activation, and prevent incomplete groups from use. Coordinate updates with active previews, checks and downloads.
 - Omit recognized web addresses in new diagnostic logs and Details, warn before sharing remaining private information, and document local data, retention and network boundaries without changing original download records or CSV exports.

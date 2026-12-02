@@ -30,21 +30,17 @@ internal sealed class QueueStore : IDisposable
             _lease = new FileStream(_path + ".lock", FileMode.OpenOrCreate,
                 FileAccess.ReadWrite, FileShare.None);
 
-            QueueSnapshot? snapshot;
+            QueueSnapshot snapshot;
             try
             {
                 using var stream = File.OpenRead(_path);
-                snapshot = JsonSerializer.Deserialize<QueueSnapshot>(stream, JsonOptions);
+                snapshot = ReadSnapshot(stream);
             }
             catch (FileNotFoundException)
             {
                 _canSave = true;
                 return null;
             }
-
-            if (snapshot is null || snapshot.Version != 1 || snapshot.Items is null ||
-                snapshot.Items.Any(item => !IsValid(item)))
-                throw new InvalidDataException("The saved queue has an invalid or unsupported format.");
 
             queue.Restore(snapshot);
             _canSave = true;
@@ -93,6 +89,15 @@ internal sealed class QueueStore : IDisposable
                 try { File.Delete(temp); } catch { }
             }
         }
+    }
+
+    internal static QueueSnapshot ReadSnapshot(Stream stream)
+    {
+        var snapshot = JsonSerializer.Deserialize<QueueSnapshot>(stream, JsonOptions);
+        if (snapshot is null || snapshot.Version != 1 || snapshot.Items is null ||
+            snapshot.Items.Any(item => !IsValid(item)))
+            throw new InvalidDataException("The saved queue has an invalid or unsupported format.");
+        return snapshot;
     }
 
     private static bool IsValid(QueueSnapshotItem? item) =>
