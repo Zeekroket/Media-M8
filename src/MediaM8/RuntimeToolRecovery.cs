@@ -30,7 +30,7 @@ internal static class RuntimeToolUse
 }
 
 internal sealed record ToolActivationEntry(string? PreviousSha256, string CandidateSha256);
-internal sealed record ToolActivationRecord(int Version, string WorkspaceId, ToolActivationEntry[] Entries);
+internal sealed record ToolActivationRecord(int Version, string Group, string WorkspaceId, ToolActivationEntry[] Entries);
 
 internal static class RuntimeToolRecovery
 {
@@ -125,13 +125,19 @@ internal static class RuntimeToolRecovery
         if (!RegularFileExists(marker) || new FileInfo(marker).Length > 16 * 1024)
             throw new IOException("Missing or invalid recovery record: " + marker);
         var record = JsonSerializer.Deserialize<ToolActivationRecord>(File.ReadAllText(marker), RecordOptions);
-        if (record is null || record.Version != 1 || !Guid.TryParseExact(record.WorkspaceId, "N", out _) ||
+        if (record is null || record.Version != 1 || record.Group != GroupName(kind) ||
+            !Guid.TryParseExact(record.WorkspaceId, "N", out var id) || id.ToString("N") != record.WorkspaceId ||
             record.Entries is null || record.Entries.Length != Targets(tools, kind).Length ||
             record.Entries.Any(e => e is null || !ValidHash(e.CandidateSha256) ||
                 (e.PreviousSha256 is not null && !ValidHash(e.PreviousSha256))))
             throw new IOException("Invalid recovery record: " + marker);
         CheckDirectory(Workspace(tools, record.WorkspaceId));
         return record;
+    }
+
+    private static void Report(Action<string>? report, string message)
+    {
+        try { report?.Invoke(message); } catch { /* Reporting cannot change the recovery outcome. */ }
     }
 
     // Only delete the names owned by this exact transaction. Never recursively delete a tools folder.
@@ -152,7 +158,7 @@ internal static class RuntimeToolRecovery
         }
         catch (Exception ex)
         {
-            report?.Invoke("Owned tool recovery workspace retained: " + directory + ". " + ex.Message);
+            Report(report, "Owned tool recovery workspace retained: " + directory + ". " + ex.Message);
         }
     }
 
@@ -211,7 +217,7 @@ internal static class RuntimeToolRecovery
         try
         {
             Restore(tools, kind, ReadRecord(tools, kind), report);
-            report?.Invoke(RuntimeToolSource.For(kind).DisplayName + " previous tool state restored.");
+            Report(report, RuntimeToolSource.For(kind).DisplayName + " previous tool state restored.");
         }
         catch (Exception ex)
         {
@@ -278,7 +284,7 @@ internal static class RuntimeToolRecovery
                 }
                 entries[i] = new(previous, Hash(candidate));
             }
-            var record = new ToolActivationRecord(1, id, entries);
+            var record = new ToolActivationRecord(1, GroupName(kind), id, entries);
             var recordPath = Path.Combine(directory, "record.json");
             WriteDurable(recordPath, JsonSerializer.Serialize(record, RecordOptions));
             for (var i = 0; i < targets.Length; i++) RequireHash(targets[i], entries[i].PreviousSha256);
