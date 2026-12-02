@@ -70,19 +70,23 @@ internal sealed class DownloadHistoryStore
 
     private DownloadHistoryEntry[] Load()
     {
-        DownloadHistorySnapshot? snapshot;
         try
         {
             using var stream = File.OpenRead(_path);
-            snapshot = JsonSerializer.Deserialize<DownloadHistorySnapshot>(stream, Options);
+            return ReadSnapshot(stream).Entries;
         }
         catch (FileNotFoundException) { return []; }
 
+    }
+
+    internal static DownloadHistorySnapshot ReadSnapshot(Stream stream)
+    {
+        var snapshot = JsonSerializer.Deserialize<DownloadHistorySnapshot>(stream, Options);
         if (snapshot is null || snapshot.Version != 1 || snapshot.Entries is null ||
             snapshot.Entries.Any(entry => !IsValid(entry)))
             throw new InvalidDataException("Invalid or unsupported history format.");
 
-        return snapshot.Entries;
+        return snapshot;
     }
 
     private static bool IsValid(DownloadHistoryEntry? entry) =>
