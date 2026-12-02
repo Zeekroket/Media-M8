@@ -309,6 +309,15 @@ internal static class RuntimeToolAcquisition
     internal static void Activate(AcquiredRuntimeTools acquired, string toolsDirectory, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        // Recheck all staged members before touching any existing tool in this group.
+        foreach (var member in acquired.Members)
+        {
+            using var staged = File.OpenRead(Path.Combine(acquired.StagingDirectory, member.Name));
+            if (staged.Length != member.Size ||
+                !Convert.ToHexString(SHA256.HashData(staged)).Equals(member.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw Invalid($"staged member no longer matches verified bytes: {member.Name}");
+        }
+        token.ThrowIfCancellationRequested();
         foreach (var member in acquired.Members)
         {
             var target = Path.Combine(toolsDirectory, member.Name);
