@@ -1159,6 +1159,7 @@ internal sealed class MainForm : Form
     {
         try
         {
+            StorageMigration.EnsureCache(AppPaths.Storage);
             if (!File.Exists(UpdateCachePath))
             {
                 return;
@@ -1200,7 +1201,7 @@ internal sealed class MainForm : Form
 
         try
         {
-            Directory.CreateDirectory(AppPaths.CacheDirectory);
+            StorageMigration.EnsureCache(AppPaths.Storage);
             File.WriteAllText(
                 UpdateCachePath,
                 JsonSerializer.Serialize(new UpdateCheckCache(now, result)));
