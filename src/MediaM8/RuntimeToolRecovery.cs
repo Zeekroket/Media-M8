@@ -15,8 +15,18 @@ internal static class RuntimeToolUse
         {
             RuntimeToolRecovery.EnsureDirectory(toolsDirectory);
             var path = Path.Combine(toolsDirectory, ".mediam8-tool-use.lock");
-            RuntimeToolRecovery.RegularFileExists(path);
-            return new FileStream(path, FileMode.OpenOrCreate,
+            if (!RuntimeToolRecovery.RegularFileExists(path))
+            {
+                try
+                {
+                    using var created = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
+                }
+                catch (IOException) when (RuntimeToolRecovery.RegularFileExists(path))
+                {
+                    // Another cooperating instance created the stable lock.
+                }
+            }
+            return new FileStream(path, FileMode.Open,
                 exclusive ? FileAccess.ReadWrite : FileAccess.Read,
                 exclusive ? FileShare.None : FileShare.Read);
         }
@@ -131,7 +141,12 @@ internal static class RuntimeToolRecovery
             record.Entries.Any(e => e is null || !ValidHash(e.CandidateSha256) ||
                 (e.PreviousSha256 is not null && !ValidHash(e.PreviousSha256))))
             throw new IOException("Invalid recovery record: " + marker);
-        CheckDirectory(Workspace(tools, record.WorkspaceId));
+        var directory = Workspace(tools, record.WorkspaceId);
+        CheckDirectory(directory);
+        var owner = Path.Combine(directory, "record.json");
+        if (!RegularFileExists(owner) || new FileInfo(owner).Length > 16 * 1024 ||
+            Hash(owner) != Hash(marker))
+            throw new IOException("Recovery workspace ownership record does not match: " + directory);
         return record;
     }
 
@@ -152,8 +167,11 @@ internal static class RuntimeToolRecovery
                     var path = Path.Combine(directory, prefix + i);
                     if (RegularFileExists(path)) File.Delete(path);
                 }
-            var record = Path.Combine(directory, "record.json");
-            if (RegularFileExists(record)) File.Delete(record);
+            foreach (var name in new[] { "record.json", "publish.json" })
+            {
+                var record = Path.Combine(directory, name);
+                if (RegularFileExists(record)) File.Delete(record);
+            }
             Directory.Delete(directory, recursive: false);
         }
         catch (Exception ex)
@@ -286,10 +304,13 @@ internal static class RuntimeToolRecovery
             }
             var record = new ToolActivationRecord(1, GroupName(kind), id, entries);
             var recordPath = Path.Combine(directory, "record.json");
+            var publishPath = Path.Combine(directory, "publish.json");
             WriteDurable(recordPath, JsonSerializer.Serialize(record, RecordOptions));
+            CopyDurable(recordPath, publishPath);
+            RequireHash(publishPath, Hash(recordPath));
             for (var i = 0; i < targets.Length; i++) RequireHash(targets[i], entries[i].PreviousSha256);
             token.ThrowIfCancellationRequested();
-            File.Move(recordPath, Marker(tools, kind));
+            File.Move(publishPath, Marker(tools, kind));
             published = true;
 
             // Cancellation after this point must not interrupt group consistency.
@@ -322,7 +343,8 @@ internal static class RuntimeToolRecovery
         finally
         {
             // Recovery cleans its own workspace; a failed recovery must retain it.
-            if (!published && Directory.Exists(directory)) Cleanup(directory, targets.Length, report);
+            if (!published && !IsPending(tools, kind) && Directory.Exists(directory))
+                Cleanup(directory, targets.Length, report);
         }
     }
 }
