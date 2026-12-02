@@ -21,6 +21,7 @@ internal sealed class SessionLogger : IDisposable
         {
             AutoFlush = true
         };
+        Write(DiagnosticPrivacy.SharingNotice, "PRIVACY");
     }
 
     public string LogFilePath { get; }
@@ -28,7 +29,7 @@ internal sealed class SessionLogger : IDisposable
     public void Write(string message, string? category = null)
     {
         var prefix = string.IsNullOrWhiteSpace(category) ? string.Empty : $"{category}: ";
-        var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {prefix}{message}";
+        var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {prefix}{DiagnosticPrivacy.OmitWebAddresses(message)}";
 
         lock (_sync)
         {

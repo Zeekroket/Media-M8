@@ -50,12 +50,7 @@ internal static class FriendlyErrorDialog
             ReadOnly = true,
             Font = new Font("Consolas", 9f),
             Visible = false,
-            Text =
-                technicalDetails.Trim() +
-                Environment.NewLine +
-                Environment.NewLine +
-                "Session log: " +
-                sessionLogPath
+            Text = DiagnosticPrivacy.ErrorDetails(technicalDetails, sessionLogPath)
         };
         dialog.Controls.Add(detailsBox);
 
