@@ -58,7 +58,8 @@ internal static class MediaPreviewLoader
         }
 
         // Keep the tool-use lease until the cancelled subprocess is stopped and drained.
-        var output = await PlaylistProcessRunner.RunAsync(startInfo, cancellationToken, onStopError);
+        var output = await PlaylistProcessRunner.RunAsync(startInfo, cancellationToken, onStopError,
+            "Could not start metadata preview.");
         var stdout = output.Stdout;
         var stderr = output.Stderr;
 
