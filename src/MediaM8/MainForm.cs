@@ -3206,7 +3206,7 @@ internal sealed class MainForm : Form
             return;
         }
 
-        _txtLog.AppendText(text + Environment.NewLine);
+        _txtLog.AppendText(DiagnosticPrivacy.OmitWebAddresses(text) + Environment.NewLine);
         _txtLog.SelectionStart = _txtLog.TextLength;
         _txtLog.ScrollToCaret();
 
