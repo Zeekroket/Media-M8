@@ -278,6 +278,20 @@ internal static class RuntimeToolAcquisitionTests
                 Equal("old", File.ReadAllText(Path.Combine(tools, "yt-dlp.exe")));
             });
         }),
+        ("Tools: changed staged member leaves all active group members untouched", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var f = new Fixture(RuntimeToolKind.FFmpeg, Zip(("bin/ffmpeg.exe", "new-a"), ("bin/ffprobe.exe", "new-b")));
+                using var client = f.Client();
+                var acquired = Acquire(client, f, stage);
+                File.WriteAllText(Path.Combine(tools, "ffmpeg.exe"), "old-a");
+                File.WriteAllText(Path.Combine(tools, "ffprobe.exe"), "old-b");
+                File.WriteAllText(Path.Combine(stage, "ffprobe.exe"), "bad-b");
+                Throws<InvalidOperationException>(() => RuntimeToolAcquisition.Activate(acquired, tools, CancellationToken.None));
+                Equal("old-a", File.ReadAllText(Path.Combine(tools, "ffmpeg.exe")));
+                Equal("old-b", File.ReadAllText(Path.Combine(tools, "ffprobe.exe")));
+                Equal(false, Directory.Exists(Path.Combine(tools, "provenance")));
+            })),
         ("Tools: cancellation before activation cannot replace old bytes or receipt", () =>
             WithDirectory((stage, tools) =>
             {
