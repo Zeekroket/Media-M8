@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = '0.4.0',
+    [string]$Version = '0.5.0',
     [switch]$Sign,
     [string]$CertificateSubject = 'CN=Zeekroket',
     [string]$TimestampServer = 'http://timestamp.digicert.com',
@@ -17,6 +17,9 @@ $setupExe = Join-Path $distDir "MediaM8-$Version-win-x64-setup.exe"
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
     throw 'dist\MediaM8.exe is missing. Build Media M8 first.'
 }
+
+. (Join-Path $PSScriptRoot 'runtime-licenses.ps1')
+Assert-MediaM8RuntimeLicenseBuild -RepoRoot $repoRoot -Executable $executable
 
 if (-not $CompilerPath) {
     $command = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue

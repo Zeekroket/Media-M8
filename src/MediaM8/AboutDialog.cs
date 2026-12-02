@@ -140,6 +140,17 @@ internal static class AboutDialog
         };
         dialog.Controls.Add(licence);
 
+        var runtimeLicences = new LinkLabel
+        {
+            Location = new Point(320, 249),
+            Size = new Size(275, 22),
+            Text = "Bundled .NET host licences",
+            AccessibleName = "Bundled .NET host licences and notices",
+            TabStop = true
+        };
+        runtimeLicences.LinkClicked += (_, _) => RuntimeLicenseDialog.Show(dialog);
+        dialog.Controls.Add(runtimeLicences);
+
         var componentsHeading = NewSectionHeading(
             "Third-party components",
             24,

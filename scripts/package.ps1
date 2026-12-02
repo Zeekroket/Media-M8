@@ -1,5 +1,5 @@
 param(
-    [string]$Version = '0.4.0'
+    [string]$Version = '0.5.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +14,10 @@ if (-not (Test-Path -LiteralPath $executable)) {
     throw 'dist\MediaM8.exe is missing. Build Media M8 first.'
 }
 
+. (Join-Path $PSScriptRoot 'runtime-licenses.ps1')
+Assert-MediaM8RuntimeLicenseBuild -RepoRoot $repoRoot -Executable $executable
+$licenseInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
+
 Remove-Item -LiteralPath $packageRoot -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue
 
@@ -23,6 +27,12 @@ New-Item -ItemType Directory -Path (Join-Path $packageRoot 'tools') -Force | Out
 Copy-Item -LiteralPath $executable -Destination $packageRoot
 New-Item -ItemType File -Path (Join-Path $packageRoot 'portable.flag') | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination $packageRoot
+
+$licenseDir = Join-Path $packageRoot 'dotnet-licenses'
+New-Item -ItemType Directory -Path $licenseDir -Force | Out-Null
+foreach ($file in $licenseInventory) {
+    Copy-Item -LiteralPath (Join-Path $repoRoot ('licenses\dotnet-10.0.15\' + $file.Name)) -Destination $licenseDir
+}
 
 $toolsReadme = @(
     'Media M8 runtime tools',

@@ -4,9 +4,11 @@
 
 ## Install or run portable
 
+**Before installing or updating to v0.5.0:** install [Microsoft .NET 10 Desktop Runtime (Windows x64)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) directly from Microsoft if it is not already present. Both distributions require this runtime. Media M8 does not install it for you. The setup checks the prerequisite; a portable launch without a compatible runtime displays Microsoft's missing-runtime message.
+
 Choose the Setup EXE for a normal Windows installation with a Start menu shortcut. Windows may ask for administrator permission to install the application. You can uninstall Media M8 from Windows Settings → Apps. Your downloaded media and per-user application data are left in place.
 
-Choose the Portable ZIP if you prefer not to install anything. Extract it to a writable folder and open MediaM8.exe. Keep portable.flag beside the executable. To remove a portable copy, close Media M8 and remove that copy's folder when you no longer need its contents.
+Choose the Portable ZIP if you prefer not to install Media M8. The .NET prerequisite still applies. Extract it to a writable folder and open MediaM8.exe. Keep portable.flag beside the executable. To remove a portable copy, close Media M8 and remove that copy's folder when you no longer need its contents.
 
 ## First-run setup
 
@@ -140,6 +142,8 @@ Some websites provide less information than others, so not every field will alwa
 
 ## Updating Media M8
 
+**Upgrading from v0.4.0 or earlier:** install Microsoft .NET 10 Desktop Runtime (x64) before starting the update. The older portable updater cannot check this new prerequisite before replacing the executable. If the updated app cannot start because .NET is missing, install the runtime directly from Microsoft and reopen MediaM8.exe; keep the existing portable marker and data.
+
 When **Update available** appears, click it or use **Help → Check for Updates**. Choose **Download update** to fetch the matching package for your current distribution. Media M8 verifies the package against the SHA-256 digest published by GitHub before offering to continue.
 
 After the download, confirm the update or choose Cancel. Finish the active download and pause any waiting queue before updating. Queue changes must be saved before updating.
@@ -203,7 +207,11 @@ Custom presets store only the format and its selected quality, not the link, des
 **Help**
 - **Media M8 Help** — opens this page.
 - **Check for Updates** — checks GitHub Releases for a newer stable version. Media M8 checks quietly shortly after startup if no successful check has been recorded in the past seven days. The last successful check and its result are remembered separately for installed and portable copies, including across restarts. Manual checks remain available at any time. If a newer stable release is available, **Update available** appears in the menu bar; click it for release information. Media M8 never installs an update automatically.
-- **About Media M8** — shows version and project information.
+- **About Media M8** — shows version and project information. Choose **Bundled .NET host licences** to read the apphost MIT licence and notices offline. The `dotnet-licenses` directory in new packages carries readable copies. After an executable-only portable upgrade, the About viewer reflects the running executable. The separately installed Microsoft runtime is supplied by Microsoft under its applicable terms.
+
+### Windows diagnostic reporting
+
+The separately installed Windows .NET runtime may include runtime diagnostic information in Windows Error Reporting crash reports. Depending on Windows settings and policy, these reports may be sent to Microsoft. See [Microsoft's privacy statement](https://go.microsoft.com/fwlink/?LinkID=824704) and [Windows Error Reporting guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-client/system-management-components/windows-error-reporting-diagnostics-enablement-guidance). Media M8 does not change Windows diagnostic settings. Do not treat this notice as a complete audit of network activity or crash-report contents.
 
 ## Dialog appearance
 

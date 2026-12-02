@@ -9,3 +9,4 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 & (Join-Path $PSScriptRoot 'test-build-preflight.ps1')
+& (Join-Path $PSScriptRoot 'test-runtime-licenses.ps1')

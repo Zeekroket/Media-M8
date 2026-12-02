@@ -8,17 +8,50 @@
 
     <AssemblyName>MediaM8</AssemblyName>
     <RootNamespace>MediaM8</RootNamespace>
-    <Version>0.4.0</Version>
-    <FileVersion>0.4.0.0</FileVersion>
-    <AssemblyVersion>0.4.0.0</AssemblyVersion>
+    <Version>0.5.0</Version>
+    <FileVersion>0.5.0.0</FileVersion>
+    <AssemblyVersion>0.5.0.0</AssemblyVersion>
     <ApplicationIcon>..\..\assets\MediaM8.ico</ApplicationIcon>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>true</SelfContained>
+    <SelfContained>false</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <AppHostDotNetSearch>Global</AppHostDotNetSearch>
+    <RollForward>LatestPatch</RollForward>
     <PublishTrimmed>false</PublishTrimmed>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\licenses\dotnet-10.0.15\*.txt"
+                      LogicalName="MediaM8.RuntimeLicenses.%(Filename)%(Extension)"
+                      WithCulture="false" />
+  </ItemGroup>
+
+  <!-- Publish only our application and the reviewed MIT apphost, not a .NET runtime. -->
+  <Target Name="CaptureMediaM8RuntimeDistributionInputs"
+          AfterTargets="PrepareForBundle"
+          Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <Error Condition="'$(SelfContained)' != 'false' or '$(PublishSingleFile)' != 'true'"
+           Text="Media M8 must be published as a framework-dependent single-file application." />
+    <Error Condition="'$(AppHostSourcePath)' == '' or !Exists('$(AppHostSourcePath)') or '$(_UseSingleFileHostForPublish)' == 'true'"
+           Text="Expected the framework-dependent apphost, not the self-contained runtime host." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AppHostSourcePath)', '(?i)[\\/]microsoft\.netcore\.app\.host\.win-x64[\\/]10\.0\.15[\\/]runtimes[\\/]win-x64[\\/]native[\\/]apphost\.exe$'))"
+           Text="Apphost identity differs from the reviewed MIT host inventory; review host notices for the new version." />
+    <ItemGroup>
+      <_UnexpectedPublishInput Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' != 'MediaM8.exe' and '%(ResolvedFileToPublish.RelativePath)' != 'MediaM8.dll' and '%(ResolvedFileToPublish.RelativePath)' != 'MediaM8.runtimeconfig.json' and '%(ResolvedFileToPublish.RelativePath)' != 'MediaM8.deps.json'" />
+      <_UnexpectedBundleInput Include="@(FilesToBundle)" Condition="'%(FilesToBundle.RelativePath)' != 'MediaM8.exe' and '%(FilesToBundle.RelativePath)' != 'MediaM8.dll' and '%(FilesToBundle.RelativePath)' != 'MediaM8.runtimeconfig.json' and '%(FilesToBundle.RelativePath)' != 'MediaM8.deps.json'" />
+    </ItemGroup>
+    <Error Condition="'@(FilesToBundle)' == '' or '@(_UnexpectedPublishInput)' != '' or '@(_UnexpectedBundleInput)' != ''"
+           Text="Unexpected framework-dependent publish/bundle input. Do not distribute unreviewed runtime files." />
+    <GetFileHash Files="$(AppHostSourcePath)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_ReviewedAppHostHash" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)MediaM8.bundle-inputs.txt"
+                      Lines="Host|$(AppHostSourcePath);@(_ReviewedAppHostHash->'HostSHA256|%(FileHash)');@(FilesToBundle->'File|%(RelativePath)|%(FullPath)')"
+                      Overwrite="true"
+                      Encoding="UTF-8" />
+    <Message Text="Verified framework-dependent apphost and application-only bundle inputs. Host SHA256: @(_ReviewedAppHostHash->'%(FileHash)')" Importance="high" />
+  </Target>
 </Project>

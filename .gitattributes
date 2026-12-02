@@ -14,3 +14,6 @@
 *.jpg binary
 *.jpeg binary
 *.ico binary
+
+# Preserve exact reviewed upstream license and notice bytes.
+licenses/dotnet-10.0.15/*.txt -text

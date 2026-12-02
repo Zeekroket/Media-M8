@@ -21,6 +21,8 @@ Packaging checks source and application versions, runs regression tests, builds 
 
     .\scripts\release-preflight.ps1 -Version VERSION -Sign
 
+- [ ] Verify the actual framework-dependent apphost identity, application-only bundle inputs and MIT host notices. Confirm source, embedded and installed/portable licence hashes, and the absence of bundled desktop/runtime libraries. Run `./scripts/test-release-payload.ps1 -Version VERSION -Sign` locally for signed executable/portable verification. CI tests the actual installer only on a fresh hosted runner; manual signed installation remains required.
+- [ ] Confirm the installer refuses to proceed when .NET 10 Desktop Runtime (x64) is missing, offers the official Microsoft download page, and succeeds after installation. Test on a clean authorized Windows VM; do not uninstall runtimes from a working PC. Confirm the portable missing-runtime message and successful launch after installation. Verify the MIT apphost notices and no separately bundled Microsoft runtime before release.
 - [ ] Signed package preflight passes.
 - [ ] Record source commit and both asset digests.
 - [ ] Confirm installer actually installs the intended executable and excludes portable.flag; preflight validates installer metadata and signature, not its embedded payload.
@@ -29,6 +31,8 @@ Packaging checks source and application versions, runs regression tests, builds 
 - [ ] Confirm tools, logs and settings remain separate for installed and portable copies; preserve any existing downloads.
 
 ## 3. Update verification
+
+**Migration from self-contained releases:** .NET 10 Desktop Runtime (x64) must be installed before upgrading. The v0.4.0 portable updater cannot enforce the prerequisite before replacing the executable. Verify the missing-runtime case and recovery by installing .NET; document the prerequisite prominently in release notes. Do not publish without explicit maintainer acceptance of the migration behavior.
 
 Use isolated authorized test installations and disposable data. Do not replace production executables with test fixtures or bypass security alerts. If a test is blocked, record it as blocked, not passed.
 

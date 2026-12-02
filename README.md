@@ -8,7 +8,7 @@ The core workflow is intentionally simple:
 
 ## Status
 
-Current version: **0.4.0**
+Current version: **0.5.0**
 
 Media M8 is under active development and should be considered pre-1.0 software.
 
@@ -19,7 +19,9 @@ Published builds and release notes are available on the [Releases](https://githu
 Starting with v0.2.0, releases include two Windows x64 packages:
 
 - `MediaM8-<version>-win-x64-setup.exe`: Windows installer, Start menu shortcut and uninstall support.
-- `MediaM8-<version>-win-x64-portable.zip`: extract and run without installing. Keep the portable marker beside the executable.
+- `MediaM8-<version>-win-x64-portable.zip`: extract and run without installing Media M8. Keep the portable marker beside the executable.
+
+**Required for both distributions since v0.5.0:** install [Microsoft .NET 10 Desktop Runtime (Windows x64)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) directly from Microsoft if it is not already installed. Choose Desktop Runtime, not the SDK or ASP.NET runtime. The installer checks the prerequisite and opens Microsoft's download page on request. Install .NET before updating from v0.4.0 or earlier, especially before using the old portable updater.
 
 ## Features
 
@@ -83,9 +85,9 @@ See [Application data in Help](HELP.md#application-data) for upgrading existing 
 
 ## Application runtime
 
-Media M8 is built as a self-contained .NET 10 Windows application for x64 Windows.
+Media M8 is a framework-dependent .NET 10 single-file application for x64 Windows.
 
-The published `MediaM8.exe` does not require PowerShell and does not require a separately installed .NET runtime on the end user's computer.
+The published `MediaM8.exe` requires the separately installed Microsoft .NET 10 Desktop Runtime (x64), including compatible servicing patches. It does not contain the runtime or require PowerShell.
 
 ## Development
 
@@ -130,10 +132,10 @@ To package both release assets after building, install [Inno Setup](https://jrso
 
 ```powershell
 .\scripts\build.ps1 -Sign
-.\scripts\package-release.ps1 -Version 0.4.0 -Sign
+.\scripts\package-release.ps1 -Version 0.5.0 -Sign
 ```
 
-For an unsigned local test, omit `-Sign`. To create just the portable ZIP, run `.\scripts\package.ps1 -Version 0.4.0`. The release process must include both the installer and the portable ZIP.
+For an unsigned local test, omit `-Sign`. To create just the portable ZIP, run `.\scripts\package.ps1 -Version 0.5.0`. The release process must include both the installer and the portable ZIP.
 
 The PowerShell scripts under `scripts/` are developer build helpers only; PowerShell is not part of the Media M8 application runtime.
 
@@ -161,4 +163,6 @@ See [SECURITY.md](SECURITY.md).
 
 ## License
 
-Media M8 is licensed under the [MIT License](LICENSE).
+Media M8's own source code is licensed under the [MIT License](LICENSE).
+
+The executable includes the native .NET apphost. The reviewed MIT host license and notices are supplied in `dotnet-licenses` and readable offline in **Help → About Media M8 → Bundled .NET host licences**. Microsoft supplies the separately installed desktop runtime under its own applicable terms. Media M8 does not redistribute or install that runtime. See [Windows .NET licensing information](https://github.com/dotnet/core/blob/main/license-information-windows.md). Windows diagnostic reporting remains governed by Windows settings and Microsoft's [privacy statement](https://go.microsoft.com/fwlink/?LinkID=824704); Media M8 does not change those settings.

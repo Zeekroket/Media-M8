@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0]
+
 ### Added
 
 - Explicit, confirmed cleanup of recognized session logs older than 30 days, preserving current, active, linked and unrelated files.
@@ -17,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - One cancellable recovery attempt for a recognized transient network failure, with bounded native retries and failure instead of silently skipped unavailable fragments.
 
 ### Changed
+
+- Media M8 now requires Microsoft .NET 10 Desktop Runtime (Windows x64), installed separately from Microsoft. Install it before upgrading from v0.4.0 or earlier. The application remains a single executable with installed and portable packages; the installer checks the prerequisite. The runtime is no longer bundled.
 
 - Group the four existing built-in presets in a dedicated submenu, order Best before the fixed-quality choice for each format, and separate custom preset management actions.
 
@@ -126,7 +130,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Runtime dependencies are resolved from Media M8's local `tools` directory only.
 - The original PowerShell implementation is no longer part of the application runtime.
 
-[Unreleased]: https://github.com/Zeekroket/Media-M8/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Zeekroket/Media-M8/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Zeekroket/Media-M8/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Zeekroket/Media-M8/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Zeekroket/Media-M8/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Zeekroket/Media-M8/compare/v0.1.0...v0.2.0

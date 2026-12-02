@@ -30,6 +30,9 @@ if (-not (Test-Path -LiteralPath $project)) {
     throw "Project file is missing: $project"
 }
 
+. (Join-Path $PSScriptRoot 'runtime-licenses.ps1')
+$licenseInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
+
 New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
 @(
@@ -41,21 +44,37 @@ New-Item -ItemType Directory -Path $distDir -Force | Out-Null
     Remove-Item -LiteralPath (Join-Path $distDir $_) -Force -ErrorAction SilentlyContinue
 }
 
+$publishDir = Join-Path ([System.IO.Path]::GetTempPath()) ('MediaM8-Publish-' + [guid]::NewGuid())
 $publishArgs = @(
     'publish',
     $project,
     '--configuration', 'Release',
     '--runtime', 'win-x64',
-    '--self-contained', 'true',
-    '--output', $distDir,
+    '--self-contained', 'false',
+    '--output', $publishDir,
     '-p:PublishSingleFile=true',
-    '-p:IncludeNativeLibrariesForSelfExtract=true',
     '-p:PublishTrimmed=false'
 )
 
-& $dotnet.Source @publishArgs
-if ($LASTEXITCODE -ne 0) {
-    throw "dotnet publish failed with exit code $LASTEXITCODE."
+try {
+    & $dotnet.Source @publishArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet publish failed with exit code $LASTEXITCODE."
+    }
+    $published = @(Get-ChildItem -LiteralPath $publishDir -Force)
+    if ($published.Count -ne 1 -or $published[0].PSIsContainer -or $published[0].Name -cne 'MediaM8.exe') {
+        throw 'Expected only the framework-dependent MediaM8.exe in the publish directory.'
+    }
+    if ($published[0].Length -gt 10MB) {
+        throw 'Unexpected application size; verify that no runtime was bundled.'
+    }
+    Write-Host "Framework-dependent published executable: $($published[0].Length) bytes"
+    Copy-Item -LiteralPath $published[0].FullName -Destination $output -Force
+}
+finally {
+    if (Test-Path -LiteralPath $publishDir) {
+        Remove-Item -LiteralPath $publishDir -Recurse -Force
+    }
 }
 
 if (-not (Test-Path -LiteralPath $output)) {
@@ -68,7 +87,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $distDir 'portable.flag'))) {
 }
 
 Write-Host "Built $output"
-Write-Host 'Runtime: self-contained .NET 10; PowerShell is not required to run Media M8.'
+Write-Host 'Runtime: separately installed Microsoft .NET 10 Desktop Runtime (x64); PowerShell is not required.'
 
 if ($Sign) {
     $certificate = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
@@ -101,5 +120,17 @@ if ($Sign) {
 
     Write-Host 'Signature verified.'
 }
+
+$currentLicenseInventory = @(Get-MediaM8RuntimeLicenseInventory -RepoRoot $repoRoot)
+if (($licenseInventory | ConvertTo-Json -Compress) -cne ($currentLicenseInventory | ConvertTo-Json -Compress)) {
+    throw 'Runtime license inputs changed during build. Rebuild Media M8.'
+}
+$stamp = [ordered]@{
+    DistributionModel = 'framework-dependent'
+    HostVersion = '10.0.15'
+    ExecutableSHA256 = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+    Files = $currentLicenseInventory
+}
+$stamp | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $distDir 'MediaM8.license-inputs.json') -Encoding UTF8
 
 Get-FileHash -LiteralPath $output -Algorithm SHA256 | Format-List
