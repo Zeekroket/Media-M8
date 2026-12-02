@@ -4,7 +4,10 @@ internal sealed class StoragePaths
 {
     public StoragePaths(string applicationDirectory, string installedRoot, bool portable)
     {
-        Root = Path.GetFullPath(portable ? applicationDirectory : installedRoot);
+        var root = portable ? applicationDirectory : installedRoot;
+        if (!Path.IsPathFullyQualified(root))
+            throw new IOException("The application storage root is unavailable or not absolute.");
+        Root = Path.GetFullPath(root);
     }
 
     public string Root { get; }
