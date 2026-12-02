@@ -346,6 +346,7 @@ internal sealed class MainForm : Form
         _txtLog.Multiline = true;
         _txtLog.ScrollBars = ScrollBars.Vertical;
         _txtLog.ReadOnly = true;
+        _txtLog.Text = DiagnosticPrivacy.SharingNotice + Environment.NewLine;
         _txtLog.WordWrap = false;
         _txtLog.Font = new Font("Consolas", 9f);
         _txtLog.Visible = false;
@@ -1998,7 +1999,7 @@ internal sealed class MainForm : Form
 
         if (!wasRunning)
         {
-            _txtLog.Clear();
+            _txtLog.Text = DiagnosticPrivacy.SharingNotice + Environment.NewLine;
         }
 
         AddUiLog(
@@ -2091,7 +2092,7 @@ internal sealed class MainForm : Form
             if (acceptedCount > 0)
             {
                 if (!wasRunning)
-                    _txtLog.Clear();
+                    _txtLog.Text = DiagnosticPrivacy.SharingNotice + Environment.NewLine;
 
                 foreach (var item in result.Accepted)
                     AddUiLog($"Queued #{item.Id}: {item.Request.DisplayName}");
