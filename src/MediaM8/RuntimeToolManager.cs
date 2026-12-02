@@ -91,7 +91,8 @@ internal static class RuntimeToolManager
         try
         {
             foreach (var kind in Enum.GetValues<RuntimeToolKind>())
-                RuntimeToolRecovery.Recover(toolsDirectory, kind, message => Report(logger, progress, message));
+                await Task.Run(() => RuntimeToolRecovery.Recover(toolsDirectory, kind,
+                    message => Report(logger, progress, message)));
 
             async Task AcquireGroupAsync(RuntimeToolKind kind)
             {
@@ -111,8 +112,8 @@ internal static class RuntimeToolManager
                         else
                             ReportDownloadProgress(name, downloaded, total, logger, progress, completed);
                     }, cancellationToken);
-                RuntimeToolAcquisition.Activate(acquired, toolsDirectory, cancellationToken,
-                    message => Report(logger, progress, message));
+                await Task.Run(() => RuntimeToolAcquisition.Activate(acquired, toolsDirectory, cancellationToken,
+                    message => Report(logger, progress, message)));
                 Report(logger, progress, $"{source.DisplayName} installed and verified.");
             }
 
