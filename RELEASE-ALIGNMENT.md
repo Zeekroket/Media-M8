@@ -1,5 +1,64 @@
 # Release and dependency alignment — #118
 
+## Active baseline — v0.5.0 / RM6-01 (#139), 2026-12-02
+
+This section supersedes historical distribution descriptions and candidate proposals below. The historical records are retained, not current instructions. Sources: [#118](https://github.com/Zeekroket/Media-M8/issues/118), [PR #132](https://github.com/Zeekroket/Media-M8/pull/132), [RM6 #138](https://github.com/Zeekroket/Media-M8/issues/138) and [#139](https://github.com/Zeekroket/Media-M8/issues/139). This is a dated evidence inventory and selected advisory review, not an independent security audit, legal clearance, live rescan or new release approval.
+
+### Current distribution boundary
+
+- v0.5.0 published tag resolves to b8c6baafd2384a2aaadb3c1794066a89557f8fd6; tested/signed source cfa618b926791eb44a8bf4c94c7b63753a87adbd differs only in governance documentation. CI 46745865742 passed 151/151 tests; maintainer reported 14/14 local acceptance and 9/9 live v0.4.0 installed/portable upgrades. GitHub-reported asset hashes agree with the signed local artifacts. Remaining #91/#118 checks remain open, not passed.
+- Media M8 is MIT-licensed, framework-dependent, Windows x64, single-file, with the ordinary native .NET apphost. Microsoft separately supplies the .NET 10 Desktop Runtime. The application does not bundle, download or install that runtime. Install compatible servicing patches independently; the actual machine-installed core/desktop version is not established by the host-pack version. No return to the superseded self-contained runtime assent design. Historical releases v0.1.0–v0.4.0 were retired under #137; their source tags remain. Retirement is not retroactive legal clearance.
+- The shipped installer and portable package include the app's MIT licence and the reviewed apphost notices; actual embedded/portable/hosted-installed checks are recorded in #118. Inno Setup is a build tool, but generated setup engine code is in the installer. yt-dlp, FFmpeg/ffprobe and Deno are acquired directly from upstream during explicit setup/update, not bundled in the two published assets. The application extracts the required executables. Direct acquisition and redistribution have different roles; review actual obligations rather than assume that extraction or links discharge every duty.
+
+### Observed dependency inventory (not live installed state)
+
+The following tool observations are from maintainer evidence in #118, 2026-11-30 21:48 UTC; archive/member comparisons completed 22:05 UTC. The final apphost/build evidence is from v0.5.0 validation on 2026-12-02. Do not substitute current upstream latest versions for these observations. No second local hash scan was performed for #139.
+
+| Component | Observed version / role | Measured SHA-256 and verification |
+|---|---|---|
+| yt-dlp.exe | 2026.11.23; runtime tool, [official release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23) | `622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c`; matched official release asset digest and 23627865-byte size |
+| ffmpeg.exe | N-129306-g35ef294f5d-20261125; runtime tool, [official build](https://github.com/yt-dlp/FFmpeg-Builds/releases/tag/autobuild-2026-11-25-23-12) | `69dc91b4e7868d0595b09b64932b42d8a0c809928ad913523ae6963150fc1136`; matched official archive member |
+| ffprobe.exe | Same build and archive as ffmpeg | `9914c7fa0a608eb0681f85ddb219a6a9754d3ed2cd595a18d3cdb77bfb6aa57e`; matched official archive member |
+| deno.exe | v2.9.8; runtime tool, [official release](https://github.com/denoland/deno/releases/tag/v2.9.8) | `924397800533d3eb0ed0c889b20ad70e18b970d93acd8135bc043f425e528266`; matched official archive member |
+| FFmpeg archive | ffmpeg-N-129306-g35ef294f5d-win64-gpl.zip | `65f2007c1500bbe1dca88c728e75b54053a9409103b8caf08dd73d83e23c9bde`; recorded upstream archive digest/member comparison |
+| Deno archive | deno-x86_64-pc-windows-msvc.zip | `cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf`; recorded upstream archive digest/member comparison |
+| .NET apphost | Microsoft.NETCore.App.Host.win-x64 10.0.15; redistributed ordinary native host | `3d231148f2d1453f35b746c000d875c0938118a94482a19abd2e9ccb88b881c1`; exact framework-dependent host/application-only bundle recorded in final CI |
+| .NET SDK | 10.0.404 in recorded v0.5.0 build evidence; build-only | Actual tool/SDK installer digest and full build-only graph not established by this record |
+| .NET Desktop Runtime | compatible stable .NET 10 x64; separately installed by user | Actual selected machine patch and binary digests not observed here; host version is not deployed runtime version |
+| Inno Setup | 6.7.3 local, 6.7.1 hosted CI; compiler, generated installer engine | Versions from build logs. Actual compiler executable/installer distribution digests and complete engine component inventory not independently verified |
+
+Published signed asset digests (release ID 465644391):
+- Setup: `70feafc1be845e72fbefe631f84d4e7d214fe6c42a77cfd24e9f26bbfe6e022a`
+- Portable: `3b5db4f679ec3d216585119536ffafa365efd068811f7e600d4613d585defb56`
+- Signed MediaM8.exe before packaging: `6f3b3d20b4f6a6f37a0eb775a74f7c365aa84670eed1c23252048e72f0041ff0`
+
+The four tool matches establish byte integrity relative to the recorded upstream release evidence, not independent publisher authentication. yt-dlp publishes signed checksums; trusted-key verification has not been performed. Independent publisher verification for the FFmpeg/Deno artifacts is not established. #140 owns resolved acquisition/provenance; #141 owns replacement and recovery; #144 owns maintenance/health. Do not introduce a new verifier or claim signature verification without evidence.
+
+### Artifact-specific licensing and notices
+
+| Component | Reviewed evidence and obligations / limits |
+|---|---|
+| Media M8 | [MIT licence](LICENSE); preserve copyright and permission notice in redistributed copies. |
+| yt-dlp | [2026.11.23 README](https://github.com/yt-dlp/yt-dlp/blob/2026.11.23/README.md) distinguishes Unlicense source from GPLv3+ PyInstaller executable. [Bundled notices](https://github.com/yt-dlp/yt-dlp/blob/2026.11.23/THIRD_PARTY_LICENSES.txt). Preserve applicable notices and assess corresponding-source obligations if redistributing the binary; the source licence alone does not classify the packaged executable. |
+| FFmpeg / ffprobe | Exact [GPL variant](https://github.com/yt-dlp/FFmpeg-Builds/blob/autobuild-2026-11-25-23-12/variants/win64-gpl.sh), [GPL defaults](https://github.com/yt-dlp/FFmpeg-Builds/blob/autobuild-2026-11-25-23-12/variants/defaults-gpl.sh) and [build recipe](https://github.com/yt-dlp/FFmpeg-Builds/blob/autobuild-2026-11-25-23-12/build.sh) support GPLv3-or-later classification for this build; [upstream legal guidance](https://ffmpeg.org/legal.html). Exact linked-library licences, package notice retention on extraction and complete corresponding-source assessment remain open. |
+| Deno | [v2.9.8 MIT licence](https://github.com/denoland/deno/blob/v2.9.8/LICENSE.md); retain applicable copyright/licence notices when redistributing. Full bundled/native dependency notices remain open. |
+| .NET ordinary apphost | [Windows licensing guidance](https://github.com/dotnet/core/blob/main/license-information-windows.md), [reviewed versioned inventory](licenses/dotnet-10.0.15/README.txt). Exact MIT licence and upstream notices are embedded and supplied as sidecars; conservative upstream notices are not a claim that every listed component is linked into the host. Separately installed Microsoft runtime remains subject to Microsoft's own terms. |
+| Inno Setup | [6.7.3 source licence](https://github.com/jrsoftware/issrc/blob/is-6_7_3/license.txt) and [6.7.1 source licence](https://github.com/jrsoftware/issrc/blob/is-6_7_1/license.txt) both resolve to blob ac4dfe9e6543a360c5422b6f1fb88075e8b6073d; commercial applications are permitted by that text subject to retention of notices, accurate origin and modification marking. Preserve generated installer attribution; do not alter engine notices. The local compiler displayed a non-commercial-use banner. The [publisher's commercial-use FAQ](https://jrsoftware.org/isorder.php), reviewed 2026-12-02, requests commercial licences but describes purchase as not strictly required, with commercial-user definitions and CI guidance. Distinguish that request and binary banner from the exact-tag source licence; actual project-use classification and applicable installed compiler terms require maintainer confirmation. No purchase authorized. |
+
+Upstream licence/notice links are evidence, not a substitute for any applicable distribution obligation. Review exact artifact notices/source obligations and direct acquisition boundary before changing distribution; no blanket MIT compatibility or legal compliance claim. Preserve current application licence and distribution model.
+
+### Selected advisory and patch review — 2026-12-02
+
+- yt-dlp 2026.11.23 is later than the fixes previously reviewed in #118 (GHSA-6v4j-43gg-vj32, GHSA-f7j3-774f-rfhj, GHSA-c6mh-fpjc-4pr3). Additional official advisories [GHSA-vx4q-3cr2-7cg2](https://github.com/yt-dlp/yt-dlp/security/advisories/GHSA-vx4q-3cr2-7cg2) and [GHSA-69qj-pvh9-c5wg](https://github.com/yt-dlp/yt-dlp/security/advisories/GHSA-69qj-pvh9-c5wg) specify fixes in 2026.06.09; the observed version is outside these affected ranges. Applies only to these advisory/version comparisons. [Advisory index](https://github.com/yt-dlp/yt-dlp/security/advisories).
+- Deno v2.9.8 is later than the two previously reviewed fixes in #118 ([GHSA-7xh3-mhg9-jcw8](https://github.com/denoland/deno/security/advisories/GHSA-7xh3-mhg9-jcw8), [GHSA-x2qc-cmh9-f4hf](https://github.com/denoland/deno/security/advisories/GHSA-x2qc-cmh9-f4hf)). The [advisory index](https://github.com/denoland/deno/security/advisories) is not evidence that all bundled dependencies are clear. Deno's [maintenance announcement](https://github.com/denoland/deno/issues/37030) is a support-horizon risk; review before October 2027 under #144, not immediate migration.
+- FFmpeg: the [security page](https://ffmpeg.org/security.html) lists commit-specific fixes. GitHub compare against the measured source identifier 35ef294f5d confirmed ancestry (ahead, behind=0, merge base equals fix) for [CVE-2026-30998](https://github.com/FFmpeg/FFmpeg/compare/18b83f2d0a0f9bcbafb0001a2911327c4b8df056...35ef294f5d), [CVE-2026-30999](https://github.com/FFmpeg/FFmpeg/compare/144af8f81abc1385631b4e1f4672cd415a9c6e05...35ef294f5d), and master-side fix of [CVE-2026-70629](https://github.com/FFmpeg/FFmpeg/compare/cd1f545cf27ba08f6f5b31b1e92665d7874d4fd7...35ef294f5d). This is selected source-ancestry evidence, not a reproduced binary security test or a complete native-library/advisory assessment.
+- .NET: Microsoft's [10.0.15 release notes](https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.15/10.0.15.md) and [servicing index](https://github.com/dotnet/core/blob/main/release-notes/releases-index.json) identify 10.0.15 as the November 10 security patch for .NET 10. The reviewed apphost matches that version; separately installed Desktop Runtime patch must be observed independently, not inferred. Apply applicable Microsoft updates. ASP.NET-specific advisories are not automatically applicable to the shipped WinForms application; build-only and other machine components require their own scope assessment.
+- Inno Setup: [6.x revision history](https://jrsoftware.org/files/is6-whatsnew.htm) reviewed as upstream update source; actual compiler use terms and complete installer-engine vulnerability review remain open. No version upgrade authorized here.
+
+Mitigation/decision: retain current architecture and explicit upstream acquisition, apply security patches after reviewing actual resolved versions and relevant advisories; do not force a dependency change merely on version age. Evidence is selected and dated, not a claim of no vulnerabilities. #139 owns the baseline/licensing/support review; #140–144 own the scoped operational improvements, #118 retains QG-03/04 and remaining release acceptance. Before accepting #139, confirm actual non-commercial/commercial use and the separately installed runtime observation (a read-only runtime listing is sufficient for installed version evidence, not binary attestation). Record unresolved component obligations and advisory limits explicitly; escalate if they imply new distribution requirements. No new dependency, spend, release or change of licence approved.
+
+## Historical evidence — November–December 2026, preserved
+
 Baseline: d3fe12ecf89f83b958ac9116381f036719d6bcb3, 2026-11-30. Documentation review only; not a security audit or release approval. Roadmap 5 (#110), target v0.5.0 and issue order unchanged.
 
 ## Dependency inventory — declared baseline
