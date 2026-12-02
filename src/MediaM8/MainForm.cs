@@ -1025,9 +1025,7 @@ internal sealed class MainForm : Form
             AppMessageBox.Show(
                 this,
                 "Media M8 could not check the download tools." +
-                Environment.NewLine +
-                Environment.NewLine +
-                "Check your internet connection and try again.",
+                Environment.NewLine + Environment.NewLine + ex.Message,
                 "Download tool check failed",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
@@ -1067,6 +1065,7 @@ internal sealed class MainForm : Form
         }
 
         var previousStatus = _status.Text;
+        _setupInProgress = true;
         SetUiBusy(true);
         _status.Text = "Updating download tools...";
         AddUiLog(string.Empty);
@@ -1102,15 +1101,14 @@ internal sealed class MainForm : Form
             AppMessageBox.Show(
                 this,
                 "Media M8 could not update the download tools." +
-                Environment.NewLine +
-                Environment.NewLine +
-                "Check your internet connection and try again.",
+                Environment.NewLine + Environment.NewLine + ex.Message,
                 "Download tool update failed",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
         finally
         {
+            _setupInProgress = false;
             SetUiBusy(false);
 
             if (_status.Text == "Download tools updated.")
@@ -1695,6 +1693,7 @@ internal sealed class MainForm : Form
             await Task.Delay(500, cancellation.Token);
 
             var toolsDirectory = AppPaths.ToolsDirectory;
+            using var toolUse = RuntimeToolUse.Open(toolsDirectory, exclusive: false);
             var runtimeTools = RuntimeToolManager.GetToolPaths(toolsDirectory);
 
             if (runtimeTools.YtDlp is null || runtimeTools.Deno is null)
@@ -1713,7 +1712,9 @@ internal sealed class MainForm : Form
                 _chkPlaylist.Checked,
                 IsYouTubeUrl(url),
                 runtimeTools.Deno,
-                cancellation.Token);
+                cancellation.Token,
+                ex => { try { _logger.Write($"Preview stop failed: {ex}", "PREVIEW"); } catch { } });
+            toolUse.Dispose(); // The preview subprocess has exited; thumbnail loading needs no tools.
 
             if (cancellation.IsCancellationRequested ||
                 !ReferenceEquals(_previewCancellation, cancellation))
@@ -2293,9 +2294,24 @@ internal sealed class MainForm : Form
                 return new QueueItemOutcome(DownloadQueueState.Failed, "Download failed");
             }
 
-            runtimeTools = RuntimeToolManager.GetToolPaths(toolsDirectory);
         }
 
+        FileStream toolUse;
+        try
+        {
+            toolUse = RuntimeToolUse.Open(toolsDirectory, exclusive: false);
+        }
+        catch (Exception ex)
+        {
+            _logger.Write($"Download tools unavailable: {ex}", "ERROR");
+            _status.Text = "Download tools unavailable.";
+            AppMessageBox.Show(this, ex.Message, "Download tools unavailable",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return new QueueItemOutcome(DownloadQueueState.Failed, "Download tools unavailable");
+        }
+        using var toolUseLease = toolUse;
+        // Resolve paths again under the lease, after any setup has completed.
+        runtimeTools = RuntimeToolManager.GetToolPaths(toolsDirectory);
         if (runtimeTools.YtDlp is null ||
             runtimeTools.FFmpeg is null ||
             runtimeTools.FFprobe is null ||
@@ -3042,7 +3058,8 @@ internal sealed class MainForm : Form
 
             AppMessageBox.Show(
                 this,
-                "Media M8 could not complete setup. Check your internet connection and try again. More information is available under Details.",
+                "Media M8 could not complete setup. " + ex.Message +
+                Environment.NewLine + "More information is available under Details.",
                 "Setup failed",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);

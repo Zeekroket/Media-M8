@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Resolve download tools and their checksums from one upstream release snapshot, verify exact asset sizes and SHA-256 digests before installation, and save local tool provenance receipts.
+- Preserve previous download-tool groups and verification receipts during replacement, recover interrupted or failed activation, and prevent incomplete groups from use. Coordinate updates with active previews, checks and downloads.
 
 ## [0.5.0]
 

@@ -8,14 +8,14 @@ internal static class PlaylistProcessRunner
 {
     public static async Task<PlaylistProcessOutput> RunAsync(
         ProcessStartInfo startInfo, CancellationToken cancellationToken,
-        Action<Exception> onStopError)
+        Action<Exception> onStopError,
+        string startFailureMessage = "Could not start yt-dlp while preparing the playlist.")
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var process = new Process { StartInfo = startInfo };
         if (!process.Start())
         {
-            throw new InvalidOperationException(
-                "Could not start yt-dlp while preparing the playlist.");
+            throw new InvalidOperationException(startFailureMessage);
         }
 
         // Cancellation runs the kill callback synchronously, including when

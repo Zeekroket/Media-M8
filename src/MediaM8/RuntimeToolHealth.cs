@@ -41,6 +41,9 @@ internal static class RuntimeToolHealthChecker
         string toolsDirectory,
         CancellationToken cancellationToken)
     {
+        using var toolUse = RuntimeToolUse.Open(toolsDirectory, exclusive: false);
+        if (Enum.GetValues<RuntimeToolKind>().Any(kind => RuntimeToolRecovery.IsPending(toolsDirectory, kind)))
+            throw new InvalidOperationException("Tool recovery is pending. Retry Tools → Update download tools to restore a consistent group. Recovery files have been retained.");
         var paths = RuntimeToolManager.GetToolPaths(toolsDirectory);
 
         var ytDlpTask = CheckVersionedToolAsync(
