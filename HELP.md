@@ -42,6 +42,33 @@ When upgrading an older portable copy in place, keep its existing tools and logs
 
 Existing data is not automatically moved or deleted.
 
+### Local data and privacy
+
+Treat application data, downloaded media and diagnostics as private. Media M8 uses ordinary local files, not an encrypted application vault. Windows account permissions, folder permissions and any backup or synchronization software you use determine who else may access them.
+
+| Local data | Contents and retention |
+| --- | --- |
+| `settings.json` | Appearance, selected destination, format and quality preferences; retained until changed or removed. |
+| `presets.json` | Named format/quality presets; retained until explicitly removed. |
+| `queue.json` | Original URLs, titles, output paths, request options, order and paused/waiting/stopped state needed for explicit resume/retry; saved as the queue changes. |
+| `history.json` | Original URLs, titles, destinations, request options, timestamps and recorded outcomes; retained until explicitly cleared. |
+| History CSV | Explicitly exported copy of the selected history view; contains original links and paths. You choose where to save it and how to retain or share it. |
+| `logs/MediaM8-*.log` | Session timestamps, technical context, tool output, errors, local paths and potentially titles/identifiers; retained unless you explicitly clean up eligible old logs or manage files yourself. |
+| `tools/` | Executables, release/asset provenance receipts and temporary recovery state when necessary; no media history intended in receipts. |
+| `update-check.json` | Last successful application release check time, version and release URL, refreshed by subsequent successful checks. |
+| Selected download folder | Media, partial output and optional `downloaded.txt` extractor/media identifiers; retained independently of history and logs. |
+| Temporary workspaces and lock files | Tool/application update, storage and export staging or coordination; cleanup is scoped to owned files. Failed or interrupted work can leave files for recovery. |
+
+Installed and portable data locations stay separate. No automatic history or session-log expiry is implemented. **Tools → Clean up old logs...** previews eligible recognized logs older than 30 days and requires confirmation; **Clear history** is a separate explicit action. Neither removes downloaded media, exported CSVs or archive files. Keep any necessary recovery files and close the relevant app before manually managing data. Uninstalling does not remove per-user data or downloaded media.
+
+### Network and external processing
+
+- Entering or pasting a supported HTTP(S) link can start a metadata preview before you click DOWNLOAD. The local yt-dlp process receives that URL and may contact the source or related services; Media M8 also fetches the returned HTTP(S) thumbnail. Clipboard detection alone does not submit a request.
+- Explicit downloads and playlist preparation pass the original links and relevant local output/tool arguments to yt-dlp and use FFmpeg/ffprobe and Deno as applicable. These are separate processes, not a security sandbox. Their behavior can depend on their versions, configuration, source/provider services, proxies and the local environment.
+- Media M8 checks its GitHub release information automatically when a successful check is due (seven-day interval) and when requested. Tool health checks can request upstream version information. Explicit setup, tool refresh and application update retrieve release metadata/assets from their configured GitHub sources and asset hosts. These requests include ordinary network metadata such as IP address and applicable client headers; provider policies apply. User media URLs are not needed for the app's GitHub release-check requests.
+- Opening Help or release links launches your browser. The reviewed application-owned code has no identified account service, analytics endpoint or automatic diagnostic-log upload. This is a source review, not a capture of all network traffic or a guarantee about third-party tools, operating-system services or externally configured software.
+- Windows-managed crash reporting is separate; see [Windows diagnostic reporting](#windows-diagnostic-reporting). Media M8 does not change Windows settings.
+
 ## Quick start
 
 1. Copy the link to the video, audio or playlist you want.
@@ -170,6 +197,8 @@ Media M8 shows a plain-language error and a suggested next step where the report
 Media M8 checks that the Save to folder can be written to before adding a request and checks it again when a queued request starts. If the selected drive is disconnected or the folder becomes unavailable, reconnect it or select another folder. If a queued request fails, reconnect or restore its original folder and use Retry, or add the link again using a different Save to folder. For a full disk, free space or choose another drive. Media M8 does not estimate required space when the final media size is unknown.
 
 Choose **Details...** in the error window if you need the technical information. You can also open the session logs through **Tools → Open logs**.
+
+**Before sharing diagnostics:** new session logs, the main Details view and technical error details omit recognized contiguous HTTP(S) web addresses, including their path and query text. This is a limited display/logging safeguard, not complete anonymization. Local paths, filenames, titles, media identifiers, other credentials or tokens, encoded or split addresses, screenshots and old logs may still contain private information. Original requests, history and CSV exports intentionally retain their links and paths. Review a separate copy of the smallest relevant excerpt, replace private values with synthetic placeholders and retain only the necessary error code, tool/version and context. Do not post raw logs, history files, exported CSVs, credentials or private links in a public issue. For security concerns use the private channel described in [SECURITY.md](SECURITY.md). Nothing is uploaded or rewritten by this diagnostic safeguard.
 
 ## Supported websites
 
