@@ -18,6 +18,10 @@ You do not need to install or configure these yourself. Media M8 downloads the m
 
 Successful tool installations save dated local verification receipts in `tools/provenance/`. These are records of the installed bytes at that time, not independent publisher authentication or a guarantee of current file integrity.
 
+Before replacing a tool group, Media M8 stages and verifies the new files, preserves the prior files and receipt, and records the recovery information locally. FFmpeg and ffprobe are one group. If replacement fails, Media M8 attempts to restore the previous group. If interrupted or unable to finish recovery, it will not use the affected group until recovery succeeds. Retry setup or **Tools → Update download tools** after closing other processes using the tools and checking available disk space and folder permissions. Do not remove pending recovery records or backups. Other groups already successfully updated remain updated; this is not a transaction over all tools.
+
+Tool updates need exclusive access to that copy's tools directory. Finish active downloads, previews or tool checks, including in other Media M8 copies using the same data directory, and retry if the tools are in use. Installed and portable copies with separate data directories remain independent. Successful replacement requires extra temporary disk space. Media M8 cleans its own known workspace files when possible; an interrupted or incomplete operation can retain recovery files for a later retry or inspection. Never treat a recovery record as proof of independent publisher authenticity.
+
 The components are:
 
 - **yt-dlp** — handles supported websites and media downloads;
