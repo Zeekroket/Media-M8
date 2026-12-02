@@ -14,7 +14,9 @@ Choose the Portable ZIP if you prefer not to install Media M8. The .NET prerequi
 
 When you open Media M8 for the first time, it checks whether the supporting components are available. If any are missing, choose **Set up** to get Media M8 ready before pasting a link. Once setup is complete, the prompt will not appear again unless components are missing.
 
-You do not need to install or configure these yourself. Media M8 downloads the missing components from the project release sources it is configured to use and verifies the downloaded files with SHA-256 checksums before placing them in its `tools` folder (see Application data below).
+You do not need to install or configure these yourself. Media M8 downloads the missing components from the configured official project releases. It resolves each release once and verifies the selected asset sizes, SHA-256 digests and matching named checksums before placing the required tools in its `tools` folder (see Application data below). If verification fails or the selected release assets become unavailable, retry the setup or update. There is no unverified fallback.
+
+Successful tool installations save dated local verification receipts in `tools/provenance/`. These are records of the installed bytes at that time, not independent publisher authentication or a guarantee of current file integrity.
 
 The components are:
 
