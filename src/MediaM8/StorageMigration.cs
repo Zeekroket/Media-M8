@@ -19,6 +19,9 @@ internal static class StorageMigration
         var shared = OpenGuard(guard, FileShare.ReadWrite);
         try
         {
+            foreach (var name in Names.Concat(Locks))
+                _ = OrdinaryFile(Path.Combine(paths.DataDirectory, name));
+
             if (Names.Concat(Locks).Any(name => Attributes(Path.Combine(paths.Root, name)) is not null))
             {
                 shared.Dispose();
@@ -159,8 +162,9 @@ internal static class StorageMigration
         switch (name)
         {
             case "settings.json":
-                if (JsonNode.Parse(source) is not JsonObject)
+                if (JsonNode.Parse(source) is not JsonObject settings)
                     throw new InvalidDataException("Invalid legacy settings.");
+                _ = settings.Count; // Materialize the object; reject duplicate property names.
                 break;
             case "presets.json": _ = DownloadPresetStore.ReadSnapshot(source); break;
             case "history.json": _ = DownloadHistoryStore.ReadSnapshot(source); break;
