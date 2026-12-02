@@ -41,6 +41,7 @@ internal static class RuntimeToolHealthChecker
         string toolsDirectory,
         CancellationToken cancellationToken)
     {
+        using var toolUse = RuntimeToolUse.Open(toolsDirectory, exclusive: false);
         var paths = RuntimeToolManager.GetToolPaths(toolsDirectory);
 
         var ytDlpTask = CheckVersionedToolAsync(
