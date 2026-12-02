@@ -1,36 +1,40 @@
 namespace MediaM8;
 
+internal sealed class StoragePaths
+{
+    public StoragePaths(string applicationDirectory, string installedRoot, bool portable)
+    {
+        Root = Path.GetFullPath(portable ? applicationDirectory : installedRoot);
+    }
+
+    public string Root { get; }
+    public string DataDirectory => Path.Combine(Root, "data");
+    public string CacheDirectory => Path.Combine(Root, "cache");
+    public string ToolsDirectory => Path.Combine(Root, "tools");
+    public string LogsDirectory => Path.Combine(Root, "logs");
+    public string PresetsPath => Path.Combine(DataDirectory, "presets.json");
+    public string HistoryPath => Path.Combine(DataDirectory, "history.json");
+    public string QueuePath => Path.Combine(DataDirectory, "queue.json");
+    public string SettingsPath => Path.Combine(DataDirectory, "settings.json");
+    public string UpdateCachePath => Path.Combine(CacheDirectory, "update-check.json");
+}
+
 internal static class AppPaths
 {
-    public static string ApplicationDirectory { get; } =
-        AppContext.BaseDirectory;
-
+    public static string ApplicationDirectory { get; } = AppContext.BaseDirectory;
     public static bool IsPortable { get; } =
         File.Exists(Path.Combine(ApplicationDirectory, "portable.flag"));
+    public static StoragePaths Storage { get; } = new(ApplicationDirectory,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.Name),
+        IsPortable);
 
-    public static string DataDirectory { get; } =
-        IsPortable
-            ? ApplicationDirectory
-            : Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                AppInfo.Name);
-
-    public static string ToolsDirectory =>
-        Path.Combine(DataDirectory, "tools");
-
-    public static string LogsDirectory =>
-        Path.Combine(DataDirectory, "logs");
-
-    public static string PresetsPath =>
-        Path.Combine(DataDirectory, "presets.json");
-
-    public static string HistoryPath =>
-        Path.Combine(DataDirectory, "history.json");
-
-    public static string QueuePath =>
-        Path.Combine(DataDirectory, "queue.json");
-
-    public static string SettingsPath =>
-        Path.Combine(DataDirectory, "settings.json");
+    public static string DataDirectory => Storage.DataDirectory;
+    public static string CacheDirectory => Storage.CacheDirectory;
+    public static string ToolsDirectory => Storage.ToolsDirectory;
+    public static string LogsDirectory => Storage.LogsDirectory;
+    public static string PresetsPath => Storage.PresetsPath;
+    public static string HistoryPath => Storage.HistoryPath;
+    public static string QueuePath => Storage.QueuePath;
+    public static string SettingsPath => Storage.SettingsPath;
+    public static string UpdateCachePath => Storage.UpdateCachePath;
 }
