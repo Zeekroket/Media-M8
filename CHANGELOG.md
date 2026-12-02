@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Preserve previous download-tool groups and verification receipts during replacement, recover interrupted or failed activation, and prevent incomplete groups from use. Coordinate updates with active previews, checks and downloads.
 - Omit recognized web addresses in new diagnostic logs and Details, warn before sharing remaining private information, and document local data, retention and network boundaries without changing original download records or CSV exports.
 
+### Fixed
+
+- Improve visibility of the existing Media M8 icon on dark taskbars and title bars with a light outline, retaining its original artwork and all icon sizes.
+
 ## [0.5.0]
 
 ### Added
