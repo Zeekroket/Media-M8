@@ -46,7 +46,7 @@ internal static class Program
         catch (Exception ex)
         {
             MessageBox.Show(
-                "Media M8 could not prepare its application data. No existing state was overwritten. " +
+                "Media M8 could not prepare its application data. No existing state was overwritten; some files may already be in data/. " +
                 "Close all Media M8 copies, including older versions. Back up the application data and " +
                 "resolve the reported storage problem before restarting.\n\n" + ex.Message,
                 "Application data unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
