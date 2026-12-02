@@ -304,58 +304,27 @@ internal static class RuntimeToolAcquisition
         return new(kind, release, payloadHash, checksumHash, members.ToArray(), stagingDirectory);
     }
 
-    // Existing sequential activation remains intentionally scoped to the verified group.
-    // Whole-tool-set rollback and concurrent activation are owned by RM6-03.
-    internal static void Activate(AcquiredRuntimeTools acquired, string toolsDirectory, CancellationToken token)
+    internal static void Activate(AcquiredRuntimeTools acquired, string toolsDirectory, CancellationToken token,
+        Action<string>? report = null, Action<int>? afterReplacement = null)
     {
         token.ThrowIfCancellationRequested();
-        // Recheck all staged members before touching any existing tool in this group.
-        foreach (var member in acquired.Members)
-        {
-            using var staged = File.OpenRead(Path.Combine(acquired.StagingDirectory, member.Name));
-            if (staged.Length != member.Size ||
-                !Convert.ToHexString(SHA256.HashData(staged)).Equals(member.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw Invalid($"staged member no longer matches verified bytes: {member.Name}");
-        }
-        token.ThrowIfCancellationRequested();
-        foreach (var member in acquired.Members)
-        {
-            var target = Path.Combine(toolsDirectory, member.Name);
-            File.Copy(Path.Combine(acquired.StagingDirectory, member.Name), target, overwrite: true);
-            using var stream = File.OpenRead(target);
-            if (stream.Length != member.Size ||
-                !Convert.ToHexString(SHA256.HashData(stream)).Equals(member.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw Invalid($"installed member does not match verified bytes: {member.Name}");
-        }
-
-        // Dated receipts are observations, not proof that active binaries have not changed later.
-        var receiptDirectory = Path.Combine(toolsDirectory, "provenance");
-        Directory.CreateDirectory(receiptDirectory);
-        var receiptPath = Path.Combine(receiptDirectory, acquired.Kind.ToString().ToLowerInvariant() + ".json");
-        var temporary = Path.Combine(receiptDirectory, Guid.NewGuid().ToString("N") + ".tmp");
-        try
-        {
-            var receipt = new
-            {
-                SchemaVersion = 1,
-                ObservedAtUtc = DateTimeOffset.UtcNow,
-                acquired.Release.Repository,
-                ReleaseId = acquired.Release.Id,
-                acquired.Release.Tag,
-                Payload = new { acquired.Release.Payload.Id, acquired.Release.Payload.Name, acquired.Release.Payload.Size,
-                    ExpectedSha256 = acquired.Release.Payload.Sha256, MeasuredSha256 = acquired.MeasuredPayloadSha256 },
-                Checksum = new { acquired.Release.Checksum.Id, acquired.Release.Checksum.Name, acquired.Release.Checksum.Size,
-                    ExpectedSha256 = acquired.Release.Checksum.Sha256, MeasuredSha256 = acquired.MeasuredChecksumSha256 },
-                acquired.Members,
-                Verification = "GitHub release metadata and named upstream checksum matched; installed member hashes matched",
-                IndependentPublisherVerification = "Not performed"
-            };
-            File.WriteAllText(temporary, JsonSerializer.Serialize(receipt, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporary, receiptPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
+    var receipt = new
+    {
+        SchemaVersion = 1,
+        ObservedAtUtc = DateTimeOffset.UtcNow,
+        acquired.Release.Repository,
+        ReleaseId = acquired.Release.Id,
+        acquired.Release.Tag,
+        Payload = new { acquired.Release.Payload.Id, acquired.Release.Payload.Name, acquired.Release.Payload.Size,
+            ExpectedSha256 = acquired.Release.Payload.Sha256, MeasuredSha256 = acquired.MeasuredPayloadSha256 },
+        Checksum = new { acquired.Release.Checksum.Id, acquired.Release.Checksum.Name, acquired.Release.Checksum.Size,
+            ExpectedSha256 = acquired.Release.Checksum.Sha256, MeasuredSha256 = acquired.MeasuredChecksumSha256 },
+        acquired.Members,
+        Verification = "GitHub release metadata and named upstream checksum matched; installed member hashes matched",
+        IndependentPublisherVerification = "Not performed"
+    };
+        RuntimeToolRecovery.Activate(acquired, toolsDirectory,
+            JsonSerializer.Serialize(receipt, new JsonSerializerOptions { WriteIndented = true }),
+            token, report, afterReplacement);
     }
 }
