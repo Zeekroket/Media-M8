@@ -81,7 +81,7 @@ These projects are not part of Media M8 and remain subject to their own licenses
 
 ## Application data
 
-The portable ZIP and development builds include `portable.flag`. With this marker beside the executable, Media M8 keeps tools, logs and settings in the same folder. Without the marker, it stores mutable application data under `%LOCALAPPDATA%\Media M8`, independently of the executable location.
+The portable ZIP and development builds include `portable.flag`. With this marker beside the executable, Media M8 keeps its mutable state in `data/`, `cache/`, `tools/` and `logs/` beneath the portable folder. Without the marker, the same categories live under `%LOCALAPPDATA%\Media M8`, independently of the executable location.
 
 See [Application data in Help](HELP.md#application-data) for upgrading existing portable copies safely. The [local data and privacy inventory](HELP.md#local-data-and-privacy) and [network boundaries](HELP.md#network-and-external-processing) explain what is retained and when external requests occur. New diagnostic logs and Details omit recognized HTTP(S) addresses, but can still contain private information; review and redact before sharing. Original queue/history links and explicit CSV exports are retained unchanged.
 
