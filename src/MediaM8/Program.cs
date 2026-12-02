@@ -37,6 +37,24 @@ internal static class Program
             return;
         }
 
+        var migrationWarnings = new List<string>();
+        IDisposable storageLease;
+        try
+        {
+            storageLease = StorageMigration.Open(AppPaths.Storage, migrationWarnings.Add);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Media M8 could not prepare its application data. No existing state was overwritten. " +
+                "Close all Media M8 copies, including older versions. Back up the application data and " +
+                "resolve the reported storage problem before restarting.\n\n" + ex.Message,
+                "Application data unavailable", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Environment.ExitCode = 1;
+            return;
+        }
+
+        using var sessionStorage = storageLease;
         ApplicationUpdater.CleanupAbandoned();
 
         using var logger = new SessionLogger(AppPaths.LogsDirectory);
@@ -44,6 +62,8 @@ internal static class Program
         logger.Write($"Application path: {AppPaths.ApplicationDirectory}");
         logger.Write($"Data path: {AppPaths.DataDirectory}");
         logger.Write($"Mode: {(AppPaths.IsPortable ? "Portable" : "Installed")}");
+        foreach (var warning in migrationWarnings)
+            logger.Write(warning, "STORAGE");
 
         Application.ThreadException += (_, args) =>
         {
