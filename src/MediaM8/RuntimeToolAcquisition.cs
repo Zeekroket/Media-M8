@@ -308,21 +308,21 @@ internal static class RuntimeToolAcquisition
         Action<string>? report = null, Action<int>? afterReplacement = null)
     {
         token.ThrowIfCancellationRequested();
-    var receipt = new
-    {
-        SchemaVersion = 1,
-        ObservedAtUtc = DateTimeOffset.UtcNow,
-        acquired.Release.Repository,
-        ReleaseId = acquired.Release.Id,
-        acquired.Release.Tag,
-        Payload = new { acquired.Release.Payload.Id, acquired.Release.Payload.Name, acquired.Release.Payload.Size,
-            ExpectedSha256 = acquired.Release.Payload.Sha256, MeasuredSha256 = acquired.MeasuredPayloadSha256 },
-        Checksum = new { acquired.Release.Checksum.Id, acquired.Release.Checksum.Name, acquired.Release.Checksum.Size,
-            ExpectedSha256 = acquired.Release.Checksum.Sha256, MeasuredSha256 = acquired.MeasuredChecksumSha256 },
-        acquired.Members,
-        Verification = "GitHub release metadata and named upstream checksum matched; installed member hashes matched",
-        IndependentPublisherVerification = "Not performed"
-    };
+        var receipt = new
+        {
+            SchemaVersion = 1,
+            ObservedAtUtc = DateTimeOffset.UtcNow,
+            acquired.Release.Repository,
+            ReleaseId = acquired.Release.Id,
+            acquired.Release.Tag,
+            Payload = new { acquired.Release.Payload.Id, acquired.Release.Payload.Name, acquired.Release.Payload.Size,
+                ExpectedSha256 = acquired.Release.Payload.Sha256, MeasuredSha256 = acquired.MeasuredPayloadSha256 },
+            Checksum = new { acquired.Release.Checksum.Id, acquired.Release.Checksum.Name, acquired.Release.Checksum.Size,
+                ExpectedSha256 = acquired.Release.Checksum.Sha256, MeasuredSha256 = acquired.MeasuredChecksumSha256 },
+            acquired.Members,
+            Verification = "GitHub release metadata and named upstream checksum matched; installed member hashes matched",
+            IndependentPublisherVerification = "Not performed"
+        };
         RuntimeToolRecovery.Activate(acquired, toolsDirectory,
             JsonSerializer.Serialize(receipt, new JsonSerializerOptions { WriteIndented = true }),
             token, report, afterReplacement);
