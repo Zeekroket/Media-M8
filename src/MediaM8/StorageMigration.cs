@@ -31,7 +31,7 @@ internal static class StorageMigration
             // legacy cache, and do not block access to healthy durable state.
             try
             {
-                EnsureDirectory(paths.CacheDirectory);
+                EnsureCache(paths);
                 var old = Path.Combine(paths.Root, "update-check.json");
                 if (OrdinaryFile(old))
                 {
@@ -49,6 +49,9 @@ internal static class StorageMigration
                 warning("The legacy update cache could not be moved: " + ex.Message);
             }
 
+            foreach (var name in Names.Concat(Locks))
+                _ = OrdinaryFile(Path.Combine(paths.DataDirectory, name));
+
             return shared;
         }
         catch
@@ -56,6 +59,12 @@ internal static class StorageMigration
             shared.Dispose();
             throw;
         }
+    }
+
+    internal static void EnsureCache(StoragePaths paths)
+    {
+        EnsureDirectory(paths.CacheDirectory);
+        _ = OrdinaryFile(paths.UpdateCachePath);
     }
 
     private static FileStream OpenGuard(string path, FileShare share)
@@ -75,7 +84,9 @@ internal static class StorageMigration
             {
                 var old = Path.Combine(paths.Root, name);
                 var target = Path.Combine(paths.DataDirectory, name);
-                if (OrdinaryFile(old) && OrdinaryFile(target))
+                var legacyExists = OrdinaryFile(old);
+                var targetExists = OrdinaryFile(target);
+                if (legacyExists && targetExists)
                     throw new IOException("Both legacy and current state exist: " + name +
                         ". Back up both and resolve the conflict while Media M8 is closed.");
             }
@@ -97,7 +108,15 @@ internal static class StorageMigration
             {
                 var old = Path.Combine(paths.Root, name);
                 var target = Path.Combine(paths.DataDirectory, name);
-                if (!OrdinaryFile(old)) continue;
+                if (!OrdinaryFile(old))
+                {
+                    if (OrdinaryFile(target))
+                    {
+                        using var current = File.OpenRead(target);
+                        Validate(name, current);
+                    }
+                    continue;
+                }
                 if (OrdinaryFile(target))
                     throw new IOException("Conflicting storage file: " + target);
                 var source = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Delete);
