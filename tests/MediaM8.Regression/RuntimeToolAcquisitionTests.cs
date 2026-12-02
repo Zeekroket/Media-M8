@@ -305,7 +305,197 @@ internal static class RuntimeToolAcquisitionTests
                 Equal("old", File.ReadAllText(Path.Combine(tools, "yt-dlp.exe")));
                 Equal(false, Directory.Exists(Path.Combine(tools, "provenance")));
             }))
+,
+        ("Tools recovery: restore members and receipt after every partial replacement boundary", () =>
+        {
+            foreach (var boundary in new[] { 0, 1, 2 })
+                WithDirectory((stage, tools) =>
+                {
+                    var acquired = Pair(stage);
+                    SeedPair(tools);
+                    File.WriteAllText(Path.Combine(tools, "unrelated.txt"), "keep");
+                    Throws<InvalidOperationException>(() => RuntimeToolAcquisition.Activate(acquired, tools,
+                        CancellationToken.None, afterReplacement: i =>
+                        {
+                            if (i == boundary) throw new IOException("injected replacement boundary");
+                        }));
+                    AssertOldPair(tools);
+                    Equal("keep", File.ReadAllText(Path.Combine(tools, "unrelated.txt")));
+                    Equal(false, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+                    Equal(0, Directory.GetDirectories(tools, ".mediam8-activation-*").Length);
+                });
+        }),
+        ("Tools recovery: failed initial group activation removes only newly placed files", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var acquired = Pair(stage);
+                File.WriteAllText(Path.Combine(tools, "unrelated.txt"), "keep");
+                Throws<InvalidOperationException>(() => RuntimeToolAcquisition.Activate(acquired, tools,
+                    CancellationToken.None, afterReplacement: i =>
+                    {
+                        if (i == 2) throw new IOException("injected receipt boundary");
+                    }));
+                Equal(false, File.Exists(Path.Combine(tools, "ffmpeg.exe")));
+                Equal(false, File.Exists(Path.Combine(tools, "ffprobe.exe")));
+                Equal(false, File.Exists(Receipt(tools)));
+                Equal(false, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+                Equal("keep", File.ReadAllText(Path.Combine(tools, "unrelated.txt")));
+            })),
+        ("Tools recovery: locked existing target fails before activation", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var acquired = Pair(stage);
+                SeedPair(tools);
+                using (var locked = new FileStream(Path.Combine(tools, "ffprobe.exe"), FileMode.Open,
+                    FileAccess.Read, FileShare.None))
+                    Throws<IOException>(() => RuntimeToolAcquisition.Activate(acquired, tools, CancellationToken.None));
+                AssertOldPair(tools);
+                Equal(false, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+            })),
+        ("Tools recovery: blocked rollback retains evidence and blocks pair until retry", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var acquired = Pair(stage);
+                SeedPair(tools);
+                FileStream? locked = null;
+                try
+                {
+                    Throws<InvalidOperationException>(() => RuntimeToolAcquisition.Activate(acquired, tools,
+                        CancellationToken.None, afterReplacement: i =>
+                        {
+                            if (i != 0) return;
+                            locked = new FileStream(Path.Combine(tools, "ffmpeg.exe"), FileMode.Open,
+                                FileAccess.Read, FileShare.None);
+                            throw new IOException("injected rollback contention");
+                        }));
+                    Equal(true, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+                    var blocked = RuntimeToolManager.GetToolPaths(tools);
+                    Equal<string?>(null, blocked.FFmpeg);
+                    Equal<string?>(null, blocked.FFprobe);
+                    Equal(true, Directory.GetDirectories(tools, ".mediam8-activation-*").Length == 1);
+                }
+                finally { locked?.Dispose(); }
+                RuntimeToolRecovery.Recover(tools, RuntimeToolKind.FFmpeg);
+                AssertOldPair(tools);
+                Equal(false, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+                Equal(true, RuntimeToolManager.GetToolPaths(tools).FFmpeg is not null);
+            })),
+        ("Tools recovery: restart restores a persisted partial activation", () =>
+            WithDirectory((stage, tools) =>
+            {
+                SeedPair(tools);
+                var id = Guid.NewGuid().ToString("N");
+                var workspace = Directory.CreateDirectory(Path.Combine(tools, ".mediam8-activation-" + id)).FullName;
+                var targets = new[] { Path.Combine(tools, "ffmpeg.exe"), Path.Combine(tools, "ffprobe.exe"), Receipt(tools) };
+                var entries = targets.Select((target, i) =>
+                {
+                    var old = File.ReadAllBytes(target);
+                    File.WriteAllBytes(Path.Combine(workspace, "old-" + i), old);
+                    return new ToolActivationEntry(Hash(old), Hash(Encoding.UTF8.GetBytes("candidate-" + i)));
+                }).ToArray();
+                var record = new ToolActivationRecord(1, "ffmpeg", id, entries);
+                File.WriteAllText(Path.Combine(tools, ".mediam8-ffmpeg-activation.json"), JsonSerializer.Serialize(record));
+                File.WriteAllText(targets[0], "candidate-0");
+                Equal<string?>(null, RuntimeToolManager.GetToolPaths(tools).FFmpeg);
+                RuntimeToolRecovery.Recover(tools, RuntimeToolKind.FFmpeg);
+                AssertOldPair(tools);
+                Equal(false, Directory.Exists(workspace));
+            })),
+        ("Tools recovery: unknown active bytes fail closed and remain untouched", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var acquired = Pair(stage);
+                SeedPair(tools);
+                Throws<InvalidOperationException>(() => RuntimeToolAcquisition.Activate(acquired, tools,
+                    CancellationToken.None, afterReplacement: i =>
+                    {
+                        if (i != 0) return;
+                        File.WriteAllText(Path.Combine(tools, "ffmpeg.exe"), "unexpected-user-bytes");
+                        throw new IOException("injected external change");
+                    }));
+                Equal("unexpected-user-bytes", File.ReadAllText(Path.Combine(tools, "ffmpeg.exe")));
+                Equal("old-b", File.ReadAllText(Path.Combine(tools, "ffprobe.exe")));
+                Equal("old-receipt", File.ReadAllText(Receipt(tools)));
+                Equal(true, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+                Throws<InvalidOperationException>(() => RuntimeToolRecovery.Recover(tools, RuntimeToolKind.FFmpeg));
+                Equal(true, Directory.GetDirectories(tools, ".mediam8-activation-*").Length == 1);
+            })),
+        ("Tools recovery: malformed record and unrelated directory are retained", () =>
+            WithDirectory((stage, tools) =>
+            {
+                SeedPair(tools);
+                var marker = Path.Combine(tools, ".mediam8-ffmpeg-activation.json");
+                File.WriteAllText(marker, "{invalid");
+                var unrelated = Directory.CreateDirectory(Path.Combine(tools, ".mediam8-activation-user")).FullName;
+                File.WriteAllText(Path.Combine(unrelated, "user.txt"), "keep");
+                Throws<InvalidOperationException>(() => RuntimeToolRecovery.Recover(tools, RuntimeToolKind.FFmpeg));
+                Equal("{invalid", File.ReadAllText(marker));
+                Equal("keep", File.ReadAllText(Path.Combine(unrelated, "user.txt")));
+                Equal<string?>(null, RuntimeToolManager.GetToolPaths(tools).FFmpeg);
+                AssertOldPair(tools);
+            })),
+        ("Tools recovery: cancellation after activation boundary completes verified group", () =>
+            WithDirectory((stage, tools) =>
+            {
+                var acquired = Pair(stage);
+                SeedPair(tools);
+                using var cts = new CancellationTokenSource();
+                RuntimeToolAcquisition.Activate(acquired, tools, cts.Token,
+                    afterReplacement: i => { if (i == 0) cts.Cancel(); });
+                Equal(true, cts.IsCancellationRequested);
+                Equal("new-a", File.ReadAllText(Path.Combine(tools, "ffmpeg.exe")));
+                Equal("new-b", File.ReadAllText(Path.Combine(tools, "ffprobe.exe")));
+                using var receipt = JsonDocument.Parse(File.ReadAllText(Receipt(tools)));
+                Equal(1, receipt.RootElement.GetProperty("SchemaVersion").GetInt32());
+                Equal(false, RuntimeToolRecovery.IsPending(tools, RuntimeToolKind.FFmpeg));
+            })),
+        ("Tools recovery: cooperating readers share and writers exclude within one directory", () =>
+            WithDirectory((stage, tools) =>
+            {
+                using (var a = RuntimeToolUse.Open(tools, exclusive: false))
+                using (var b = RuntimeToolUse.Open(tools, exclusive: false))
+                using (var independent = RuntimeToolUse.Open(stage, exclusive: true))
+                    Throws<InvalidOperationException>(() => RuntimeToolUse.Open(tools, exclusive: true).Dispose());
+                using (var writer = RuntimeToolUse.Open(tools, exclusive: true))
+                {
+                    Throws<InvalidOperationException>(() => RuntimeToolUse.Open(tools, exclusive: false).Dispose());
+                    Throws<InvalidOperationException>(() => RuntimeToolUse.Open(tools, exclusive: true).Dispose());
+                }
+                using var reader = RuntimeToolUse.Open(tools, exclusive: false);
+            })),
+        ("Tools recovery: incomplete legacy pair is not returned for execution", () =>
+            WithDirectory((stage, tools) =>
+            {
+                File.WriteAllText(Path.Combine(tools, "ffmpeg.exe"), "old-a");
+                var paths = RuntimeToolManager.GetToolPaths(tools);
+                Equal<string?>(null, paths.FFmpeg);
+                Equal<string?>(null, paths.FFprobe);
+            }))
     ];
+
+    private static AcquiredRuntimeTools Pair(string stage)
+    {
+        var fixture = new Fixture(RuntimeToolKind.FFmpeg, Zip(("bin/ffmpeg.exe", "new-a"), ("bin/ffprobe.exe", "new-b")));
+        using var client = fixture.Client();
+        return Acquire(client, fixture, stage);
+    }
+
+    private static string Receipt(string tools) => Path.Combine(tools, "provenance", "ffmpeg.json");
+
+    private static void SeedPair(string tools)
+    {
+        File.WriteAllText(Path.Combine(tools, "ffmpeg.exe"), "old-a");
+        File.WriteAllText(Path.Combine(tools, "ffprobe.exe"), "old-b");
+        Directory.CreateDirectory(Path.Combine(tools, "provenance"));
+        File.WriteAllText(Receipt(tools), "old-receipt");
+    }
+
+    private static void AssertOldPair(string tools)
+    {
+        Equal("old-a", File.ReadAllText(Path.Combine(tools, "ffmpeg.exe")));
+        Equal("old-b", File.ReadAllText(Path.Combine(tools, "ffprobe.exe")));
+        Equal("old-receipt", File.ReadAllText(Receipt(tools)));
+    }
 
     private static AcquiredRuntimeTools Acquire(HttpClient client, Fixture f, string stage,
         CancellationToken token = default) =>
