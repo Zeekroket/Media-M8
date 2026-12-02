@@ -20,7 +20,8 @@ internal static class MediaPreviewLoader
         bool downloadPlaylist,
         bool isYouTube,
         string denoPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<Exception> onStopError)
     {
         var arguments = new List<string>
         {
@@ -56,29 +57,16 @@ internal static class MediaPreviewLoader
             startInfo.ArgumentList.Add(argument);
         }
 
-        using var process = new Process
-        {
-            StartInfo = startInfo
-        };
+        // Keep the tool-use lease until the cancelled subprocess is stopped and drained.
+        var output = await PlaylistProcessRunner.RunAsync(startInfo, cancellationToken, onStopError);
+        var stdout = output.Stdout;
+        var stderr = output.Stderr;
 
-        if (!process.Start())
-        {
-            throw new InvalidOperationException(
-                "Could not start metadata preview.");
-        }
-
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-        await process.WaitForExitAsync(cancellationToken);
-        var stdout = await stdoutTask;
-        var stderr = await stderrTask;
-
-        if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
+        if (output.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
         {
             throw new DownloadFailureException(
                 "Preview metadata could not be loaded.",
-                $"yt-dlp preview exited with code {process.ExitCode}." +
+                $"yt-dlp preview exited with code {output.ExitCode}." +
                 Environment.NewLine +
                 stderr.Trim());
         }
