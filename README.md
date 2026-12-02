@@ -73,7 +73,9 @@ Media M8 uses separate third-party tools for download and media processing:
 - [FFmpeg](https://ffmpeg.org/) and ffprobe
 - [Deno](https://deno.com/)
 
-Media M8 keeps these tools in the `tools/` directory of the active application data location. If they are missing, the application can download them from the configured official project release sources and verify their SHA-256 checksums before using them.
+Media M8 keeps these tools in the `tools/` directory of the active application data location. If they are missing, the application can download them from the configured official project release sources. Each tool setup or refresh resolves the release once, downloads the selected asset IDs and checks the published sizes, SHA-256 digests and named upstream checksums before installation. If the release changes or verification fails, retry the explicit setup/update; Media M8 does not fall back to unverified files.
+
+Local dated verification receipts are saved under `tools/provenance/` after successful installation of each tool group. They record release/asset identities, expected and measured hashes and installed member hashes, not independent publisher authentication or a guarantee that the current files remain unchanged. Existing tools are not retrospectively certified. Recovery of a partly completed multi-tool refresh is tracked separately in #141.
 
 These projects are not part of Media M8 and remain subject to their own licenses and distribution terms.
 
