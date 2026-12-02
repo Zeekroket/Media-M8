@@ -85,20 +85,24 @@ internal sealed class DownloadPresetStore
 
     private DownloadPreset[] Load()
     {
-        PresetSnapshot? snapshot;
         try
         {
             using var stream = File.OpenRead(_path);
-            snapshot = JsonSerializer.Deserialize<PresetSnapshot>(stream, Options);
+            return ReadSnapshot(stream).Presets;
         }
         catch (FileNotFoundException) { return []; }
 
+    }
+
+    internal static PresetSnapshot ReadSnapshot(Stream stream)
+    {
+        var snapshot = JsonSerializer.Deserialize<PresetSnapshot>(stream, Options);
         if (snapshot is null || snapshot.Version != 1 || snapshot.Presets is null ||
             snapshot.Presets.Any(item => !IsValid(item)) ||
             snapshot.Presets.Select(item => item.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != snapshot.Presets.Length)
             throw new InvalidDataException("Invalid or unsupported custom preset data.");
 
-        return snapshot.Presets;
+        return snapshot;
     }
 
     private void Save(DownloadPreset[] presets)
