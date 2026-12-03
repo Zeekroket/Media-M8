@@ -40,6 +40,7 @@ internal static class RuntimeToolReceipt
             if (root.GetProperty("SchemaVersion").GetInt32() != 1 ||
                 root.GetProperty("Repository").GetString() != source.Repository ||
                 root.GetProperty("ReleaseId").GetInt64() <= 0 ||
+                root.GetProperty("Verification").GetString() != "GitHub release metadata and named upstream checksum matched; installed member hashes matched" ||
                 root.GetProperty("IndependentPublisherVerification").GetString() != "Not performed")
                 return Invalid();
 
@@ -68,6 +69,13 @@ internal static class RuntimeToolReceipt
                     return Invalid();
                 expected.Add((name, size, digest!));
             }
+
+            // The direct yt-dlp asset is itself the installed member.
+            if (kind == RuntimeToolKind.YtDlp &&
+                (expected[0].Size != root.GetProperty("Payload").GetProperty("Size").GetInt64() ||
+                 !string.Equals(expected[0].Digest, root.GetProperty("Payload").GetProperty("MeasuredSha256").GetString(),
+                    StringComparison.OrdinalIgnoreCase)))
+                return Invalid();
 
             var release = source.Repository + " / " + tag;
             foreach (var member in expected)
