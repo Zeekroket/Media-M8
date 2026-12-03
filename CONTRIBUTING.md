@@ -40,7 +40,9 @@ For non-trivial changes, open an issue first so the scope can be agreed before i
 When submitting a pull request:
 
 - Describe what changed and why.
-- Explain how the change was tested.
+- Follow the [shared M8 development workflow](https://github.com/Zeekroket/M8/blob/main/docs/STANDARDS.md#development-workflow) (adoption: [M8 #18](https://github.com/Zeekroket/M8/pull/18)). Use one focused issue, a dedicated branch from the current default branch, scope checks and the local M8 development runner. Use the existing application compile and regression entry points; require the full applicable local regression suite on the exact clean acceptance commit and successful exact-head CI before merge. Record the exact tested commit, evidence, limitations and blocked checks.
+- For text-only documentation changes that cannot affect code, scripts, CI, packaging, configuration or executable contracts, documentation and diff checks may replace local product builds and tests. Record the scope and why product tests are not applicable; successful exact-head CI remains mandatory. This exception does not apply to the initial adoption of this policy, release validation, or changes with a functional impact.
+- Run practical positive, negative, integrity and recovery checks when required by the change and its acceptance criteria. Keep local, CI, functional, manual and release evidence distinct. Reuse verified local evidence only under the exact-commit and unchanged-scope, input, configuration and environment conditions in the shared workflow. The runner's development compile check does not replace signed builds, packaging, installation, upgrade or other [release validation](RELEASE.md). Preserve application data and existing release gates; obtain explicit maintainer approval before merging or publishing.
 - Update documentation when behavior changes.
 - Add an entry under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) when the change is user-visible.
 
