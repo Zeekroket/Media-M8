@@ -12,6 +12,26 @@ internal static class RuntimeToolHealthDialog
     {
         var (title, heading, message) = report.OverallState switch
         {
+            RuntimeToolState.RecoveryRequired => (
+                "Tool recovery required",
+                "Download tools need recovery.",
+                "Use Tools → Update download tools after closing other copies. Recovery files have been retained."),
+
+            RuntimeToolState.AttentionRequired => (
+                "Download tools need attention",
+                "Tool verification needs attention.",
+                "A local receipt or recorded digest could not be confirmed. See Details and use manual Update download tools to repair if needed."),
+
+            RuntimeToolState.Legacy => (
+                "Download tools — unverified legacy",
+                "Some tools have no local receipt.",
+                "Tools can start, but their existing bytes have not been verified. See Details or manually update the tools."),
+
+            RuntimeToolState.VersionUnknown => (
+                "Download tool version comparison",
+                "Version comparison unavailable.",
+                "The local tools can start. See Details for the comparison limits and receipt results."),
+
             RuntimeToolState.Missing => (
                 "Download tools need attention",
                 "Download tools need repair.",
@@ -25,7 +45,7 @@ internal static class RuntimeToolHealthDialog
             _ => (
                 "Download tools are ready",
                 "Download tools are ready.",
-                "Media M8 has the required local tools and they can be started successfully.")
+                "Local tools start and recorded digests match. See Details for version comparison and verification limits.")
         };
 
         using var dialog = new Form
@@ -142,6 +162,21 @@ internal static class RuntimeToolHealthDialog
             }
 
             builder.AppendLine($"  {item.Detail}");
+            if (item.Receipt is { } receipt)
+            {
+                builder.AppendLine($"  Provenance: {receipt.State switch
+                {
+                    ToolReceiptState.Match => "Digest matched (local receipt)",
+                    ToolReceiptState.Legacy => "Legacy — unverified",
+                    ToolReceiptState.Changed => "Recorded bytes differ",
+                    _ => "Receipt/member invalid or unreadable"
+                }}");
+                if (receipt.Release is not null)
+                    builder.AppendLine($"  Resolved release: {receipt.Release}");
+                if (receipt.ObservedAtUtc is { } observed)
+                    builder.AppendLine($"  Receipt observed: {observed.ToUniversalTime():yyyy-MM-dd HH:mm:ss} UTC");
+                builder.AppendLine($"  {receipt.Detail}");
+            }
             builder.AppendLine();
         }
 
@@ -154,7 +189,11 @@ internal static class RuntimeToolHealthDialog
         {
             RuntimeToolState.Missing => "Missing",
             RuntimeToolState.UpdateAvailable => "Update available",
-            _ => "Ready"
+            RuntimeToolState.AttentionRequired => "Attention required",
+            RuntimeToolState.RecoveryRequired => "Recovery required",
+            RuntimeToolState.Legacy => "Legacy — unverified",
+            RuntimeToolState.VersionUnknown => "Version comparison unavailable",
+            _ => "Ready — digest matched"
         };
     }
 }
