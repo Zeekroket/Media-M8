@@ -1746,7 +1746,7 @@ var tests = new (string Name, Action Run)[]
         Throws<InvalidOperationException>(() => Select(Release(tag: "v0.2.2"), true));
         Throws<InvalidOperationException>(() => Select(Release(foreignUrl: true), true));
     })
-}.Concat(RuntimeToolAcquisitionTests.Cases).Concat(DiagnosticPrivacyTests.Cases).Concat(StorageMigrationTests.Cases).ToArray();
+}.Concat(RuntimeToolAcquisitionTests.Cases).Concat(DiagnosticPrivacyTests.Cases).Concat(StorageMigrationTests.Cases).Concat(OutputPreservationTests.Cases).ToArray();
 
 var failures = 0;
 foreach (var (name, run) in tests)

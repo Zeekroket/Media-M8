@@ -26,6 +26,8 @@
     <Compile Include="../../src/MediaM8/DestinationFolder.cs" Link="Production/DestinationFolder.cs" />
     <Compile Include="../../src/MediaM8/PlaylistProcessRunner.cs" Link="Production/PlaylistProcessRunner.cs" />
     <Compile Include="../../src/MediaM8/ArchiveSkipTracker.cs" Link="Production/ArchiveSkipTracker.cs" />
+    <Compile Include="../../src/MediaM8/OutputWorkspace.cs" Link="Production/OutputWorkspace.cs" />
+    <Compile Include="../../src/MediaM8/DownloadArchiveTransaction.cs" Link="Production/DownloadArchiveTransaction.cs" />
     <Compile Include="../../src/MediaM8/UpdateChecker.cs" Link="Production/UpdateChecker.cs" />
     <Compile Include="../../src/MediaM8/UpdateAssetSelector.cs" Link="Production/UpdateAssetSelector.cs" />
     <Compile Include="../../src/MediaM8/RuntimeToolAcquisition.cs" Link="Production/RuntimeToolAcquisition.cs" />

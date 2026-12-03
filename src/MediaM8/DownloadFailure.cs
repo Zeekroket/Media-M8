@@ -212,6 +212,27 @@ internal sealed record FriendlyDownloadFailure(
 {
     public static FriendlyDownloadFailure From(Exception exception)
     {
+        if (exception is OutputProcessingException output)
+            return output.Problem switch
+            {
+                OutputProblem.Conflict => new("Output file already exists",
+                    "Media M8 did not overwrite the existing file. The newly processed media is retained separately.",
+                    "Inspect Details for the recovery workspace. Choose another destination or resolve the name conflict before retrying.",
+                    "Output file already exists."),
+                OutputProblem.ArchiveCommitFailed => new("Media delivered; archive not saved",
+                    "The final media was delivered, but the archive update failed. The delivered file and recovery evidence were retained.",
+                    "Inspect the delivered file and Details. Do not retry blindly.",
+                    "Media delivered; archive not saved."),
+                OutputProblem.ArchiveUnavailable => new("Download archive unavailable",
+                    "Media M8 could not safely read or update the archive.",
+                    "Close other downloading copies and inspect Details before retrying.",
+                    "Download archive unavailable."),
+                _ => new("Final media could not be verified",
+                    "Media M8 could not establish a valid final output. No unverified media was delivered.",
+                    "Inspect Details and any retained recovery workspace before retrying.",
+                    "Final media could not be verified.")
+            };
+
         if (exception is DestinationFolderException destination)
             return ForDestination(destination.Problem);
 

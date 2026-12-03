@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Isolate per-item download and postprocessing from existing user media; verify final output, publish without overwriting, retain recovery artifacts on failure and commit native download archives only after delivery.
 - Improve visibility of the existing Media M8 icon on dark taskbars and title bars with a light outline, retaining its original artwork and all icon sizes.
 
 ## [0.5.0]
