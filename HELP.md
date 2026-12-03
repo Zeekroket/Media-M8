@@ -32,6 +32,10 @@ Choosing **Cancel** leaves the missing components uninstalled. You can complete 
 
 You can check or refresh these components later through **Tools → Check download tools** and **Tools → Update download tools**.
 
+**Check download tools** is a manual health check, not an update or security audit. It compares current member sizes and SHA-256 digests with existing local acquisition receipts, under the shared tool-use lease. Details separates executable startup, version comparison and provenance. **Ready — digest matched** means the current bytes match the local receipt and the tool starts; it does not mean independently authenticated, free of vulnerabilities or compatible with every website. FFmpeg and ffprobe share one receipt and recovery group. Their automatic version comparison remains unavailable; yt-dlp and Deno compare parseable versions with official latest release information when available. An unavailable comparison is not evidence that a tool is up to date.
+
+**Legacy — unverified** means a tool has no local receipt; successful startup does not establish a digest match. **Attention required** means a receipt/member cannot be validated or recorded bytes differ; the manual check does not start the affected group. **Recovery required** means an incomplete or inaccessible recovery state prevents the check. No receipt is created or repaired by checking, and no new automatic execution gate is introduced. Use manual **Update download tools** when repair or refresh is needed. Close other copies and preserve recovery evidence; do not delete recovery markers to bypass a check. Installed and portable tool directories remain independent. See [Security policy](SECURITY.md) and [maintenance review](RELEASE-ALIGNMENT.md#tool-maintenance-and-advisory-review) for supported versions and review triggers.
+
 ## Application data
 
 The portable ZIP includes a file named `portable.flag`. Keep that file next to `MediaM8.exe`. The portable folder is the product storage root; durable settings, presets, history and queue live in `data/`, rebuildable update metadata in `cache/`, external tools in `tools/` and diagnostics in `logs/`.
