@@ -17,6 +17,10 @@ internal sealed class OutputProcessingException : IOException
 // session's workspace is adopted, and failed/unknown artifacts are retained.
 internal sealed class OutputWorkspace : IDisposable
 {
+    private static readonly string[] VideoExtensions =
+        [".mp4", ".mkv", ".webm", ".mov", ".avi", ".flv", ".3gp", ".3g2", ".m4v",
+         ".mpeg", ".mpg", ".ts", ".mts", ".m2ts", ".ogv", ".asf", ".wmv", ".vob",
+         ".f4v", ".rm", ".rmvb", ".mxf", ".nut"];
     private const string Prefix = ".MediaM8-output-";
     private const string Marker = "owner.lock";
     private const string Ownership = "Media M8 output workspace v1";
@@ -94,7 +98,7 @@ internal sealed class OutputWorkspace : IDisposable
     {
         CheckOwnedDirectories();
         arguments.AddRange([
-            "--ignore-config", "--no-plugin-dirs", "--no-simulate",
+            "--ignore-config", "--no-plugin-dirs", "--no-simulate", "--encoding", "UTF-8",
             "--print-to-file", "after_move:%(filepath)j", LiteralTemplate(FinalSignal),
             "--no-playlist",
             "-o", Path.Combine(LiteralTemplate(Media), playlistIndex is > 0
@@ -102,7 +106,7 @@ internal sealed class OutputWorkspace : IDisposable
                 : "%(title)s.%(ext)s")
         ]);
         if (archiveEnabled)
-            arguments.AddRange(["--download-archive", LiteralTemplate(StagedArchive)]);
+            arguments.AddRange(["--download-archive", StagedArchive]);
     }
 
     internal void PrepareAttempt()
@@ -147,9 +151,7 @@ internal sealed class OutputWorkspace : IDisposable
             throw Invalid("The reported output is not an ordinary direct workspace file.");
         var extension = Path.GetExtension(name);
         if (mp3 ? !extension.Equals(".mp3", StringComparison.OrdinalIgnoreCase) :
-            extension.Length < 2 || extension.Equals(".mp3", StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".part", StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".tmp", StringComparison.OrdinalIgnoreCase))
+            !VideoExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             throw Invalid("The reported output extension does not match the requested media.");
         if (!RuntimeToolRecovery.RegularFileExists(full) || new FileInfo(full).Length == 0)
             throw Invalid("The reported output is missing or empty.");
