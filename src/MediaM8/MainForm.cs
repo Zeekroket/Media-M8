@@ -2382,7 +2382,7 @@ internal sealed class MainForm : Form
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using var output = OutputWorkspace.Create(request.Folder, AddUiLog);
-                using var archive = DownloadArchiveTransaction.Open(output, request);
+                using var archive = DownloadArchiveTransaction.Open(output, request, AppPaths.Storage);
                 var arguments = BuildYtDlpArguments(
                     output,
                     request,

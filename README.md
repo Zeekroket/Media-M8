@@ -41,7 +41,7 @@ Media M8 currently includes:
 - Remove pending, clear finished, retry failed/stopped items and reorder pending downloads
 - Pause Queue / Resume Queue without interrupting the current download
 - Local download history with title/URL search, outcome filtering, CSV export of the current view, recorded request details and destination access
-- Download archive support to avoid duplicate downloads
+- Internal download archives per destination and MP3/video format to avoid same-format duplicate downloads; legacy archives remain untouched
 - Remembered output folder, download format and quality preferences
 - Optional opening of the output folder after completion
 - Live download progress, speed and estimated time remaining
