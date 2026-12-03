@@ -13,6 +13,7 @@ internal sealed class StoragePaths
     public string Root { get; }
     public string DataDirectory => Path.Combine(Root, "data");
     public string CacheDirectory => Path.Combine(Root, "cache");
+    public string ArchivesDirectory => Path.Combine(DataDirectory, "archives");
     public string ToolsDirectory => Path.Combine(Root, "tools");
     public string LogsDirectory => Path.Combine(Root, "logs");
     public string PresetsPath => Path.Combine(DataDirectory, "presets.json");
