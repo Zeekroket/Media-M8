@@ -15,9 +15,10 @@ internal sealed class DownloadArchiveTransaction : IDisposable
     private readonly long _originalLength;
 
     private DownloadArchiveTransaction(OutputWorkspace workspace, string live,
-        FileStream coordination, FileStream? original, byte[]? originalHash)
+        FileStream coordination, FileStream? original, byte[]? originalHash, StoragePaths storage)
     {
         _workspace = workspace;
+        _storage = storage;
         _live = live;
         _coordination = coordination;
         _original = original;
@@ -25,10 +26,37 @@ internal sealed class DownloadArchiveTransaction : IDisposable
         _originalLength = original?.Length ?? 0;
     }
 
-    internal static string SelectPath(DownloadRequest request) =>
-        Path.Combine(request.Folder, "downloaded.txt");
+    // Logical Windows destination identity, not physical filesystem identity.
+    // The version prefix fixes the normalization/hash policy for existing data.
+    internal static string DestinationKey(string folder)
+    {
+        if (!Path.IsPathFullyQualified(folder))
+            throw new IOException("An absolute archive destination is required.");
+        var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (OperatingSystem.IsWindows())
+            normalized = normalized.ToUpperInvariant();
+        return "v1-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized))).ToLowerInvariant();
+    }
 
-    internal static DownloadArchiveTransaction? Open(OutputWorkspace workspace, DownloadRequest request)
+    internal static string SelectPath(StoragePaths storage, DownloadRequest request) =>
+        Path.Combine(storage.ArchivesDirectory, DestinationKey(request.Folder),
+            request.DownloadAsMp3 ? "downloaded-mp3.txt" : "downloaded-video.txt");
+
+    internal static string PreparePath(StoragePaths storage, DownloadRequest request)
+    {
+        var path = SelectPath(storage, request);
+        // Validate each owned ancestor before creating the next directory.
+        OutputWorkspace.CheckDirectory(storage.Root);
+        RuntimeToolRecovery.EnsureDirectory(storage.DataDirectory);
+        RuntimeToolRecovery.EnsureDirectory(storage.ArchivesDirectory);
+        RuntimeToolRecovery.EnsureDirectory(Path.GetDirectoryName(path)!);
+        return path;
+    }
+
+    private readonly StoragePaths _storage;
+
+    internal static DownloadArchiveTransaction? Open(OutputWorkspace workspace, DownloadRequest request,
+        StoragePaths storage)
     {
         if (!request.SkipPreviouslyDownloaded) return null;
         FileStream? coordination = null;
@@ -36,15 +64,13 @@ internal sealed class DownloadArchiveTransaction : IDisposable
         try
         {
             workspace.CheckOwnedDirectories();
-            var live = Path.GetFullPath(SelectPath(request));
-            var parent = Path.GetDirectoryName(live)!;
-            OutputWorkspace.CheckDirectory(parent);
+            var live = PreparePath(storage, request);
             var lockPath = live + ".mediam8.lock";
             _ = RuntimeToolRecovery.RegularFileExists(lockPath);
             coordination = new FileStream(lockPath, FileMode.OpenOrCreate,
                 FileAccess.ReadWrite, FileShare.None);
             // Do not unlink the stable lock. All cooperating application
-            // copies use the same path, even if their storage roots differ.
+            // copies using the same product root and destination/format share it.
             if (coordination.Length != 0)
                 throw new IOException("Unexpected nonempty archive coordination file.");
             byte[]? hash = null;
@@ -62,7 +88,7 @@ internal sealed class DownloadArchiveTransaction : IDisposable
                 original?.CopyTo(staged);
                 staged.Flush(flushToDisk: true);
             }
-            return new DownloadArchiveTransaction(workspace, live, coordination, original, hash);
+            return new DownloadArchiveTransaction(workspace, live, coordination, original, hash, storage);
         }
         catch (Exception ex)
         {
@@ -133,6 +159,9 @@ internal sealed class DownloadArchiveTransaction : IDisposable
 
     private void VerifyLive()
     {
+        OutputWorkspace.CheckDirectory(_storage.Root);
+        OutputWorkspace.CheckDirectory(_storage.DataDirectory);
+        OutputWorkspace.CheckDirectory(_storage.ArchivesDirectory);
         OutputWorkspace.CheckDirectory(Path.GetDirectoryName(_live)!);
         if (!RuntimeToolRecovery.RegularFileExists(_live))
         {
