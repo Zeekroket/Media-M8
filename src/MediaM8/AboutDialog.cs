@@ -144,8 +144,8 @@ internal static class AboutDialog
         {
             Location = new Point(320, 249),
             Size = new Size(275, 22),
-            Text = "Bundled .NET host licences",
-            AccessibleName = "Bundled .NET host licences and notices",
+            Text = ".NET apphost licences",
+            AccessibleName = ".NET apphost licences and notices",
             TabStop = true
         };
         runtimeLicences.LinkClicked += (_, _) => RuntimeLicenseDialog.Show(dialog);
