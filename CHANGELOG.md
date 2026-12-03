@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Clarify the About link and licence viewer as .NET apphost licences; the desktop runtime remains separately installed.
+
 - Extend the existing manual tool health check with current local receipt digest comparison, separate legacy/unavailable/recovery states and maintenance guidance; no automatic update or independent authentication claim.
 - Organize durable application state under `data/` and update metadata under `cache/`, with non-overwriting legacy migration, recovery guidance and unchanged tools, logs and download destinations.
 - Resolve download tools and their checksums from one upstream release snapshot, verify exact asset sizes and SHA-256 digests before installation, and save local tool provenance receipts.
