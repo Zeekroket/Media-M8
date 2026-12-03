@@ -7,6 +7,176 @@ internal static class OutputPreservationTests
 {
     internal static (string Name, Action Run)[] Cases =>
     [
+        ("Archive identity: deterministic versioned SHA256 and captured format, not quality", () => WithRoot(root =>
+        {
+            var storage = Storage(root);
+            var request = Request(root);
+            var path = DownloadArchiveTransaction.SelectPath(storage, request);
+            var expected = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            if (OperatingSystem.IsWindows()) expected = expected.ToUpperInvariant();
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(expected))).ToLowerInvariant();
+            Equal(Path.Combine(root, "data", "archives", "v1-" + hash, "downloaded-mp3.txt"), path);
+            Equal(path, DownloadArchiveTransaction.SelectPath(storage, request with { AudioQuality = "128 kbps", VideoQuality = "480p" }));
+            Equal(path, DownloadArchiveTransaction.SelectPath(storage, request with { Url = "https://example.invalid/another", DisplayName = "Other", DownloadPlaylist = true }));
+            Equal(Path.Combine(Path.GetDirectoryName(path)!, "downloaded-video.txt"),
+                DownloadArchiveTransaction.SelectPath(storage, request with { DownloadAsMp3 = false }));
+            Equal(false, Directory.Exists(storage.ArchivesDirectory));
+        })),
+        ("Archive identity: Windows case, separators, relative segments, roots and UNC", () => WithRoot(root =>
+        {
+            string Key(string folder) => DownloadArchiveTransaction.DestinationKey(folder);
+            Equal(Key(root), Key(Path.Combine(root, ".")));
+            Equal(Key(root), Key(root + Path.DirectorySeparatorChar));
+            Equal(Key(root), Key(Path.Combine(root, "sub", "..")));
+            Equal(false, Key(root) == Key(Path.Combine(root, "other")));
+            Throws<IOException>(() => Key("relative"));
+            if (OperatingSystem.IsWindows())
+            {
+                Equal(Key(root), Key(root.ToLowerInvariant()));
+                Equal(Key(root), Key(root.Replace('\\', '/')));
+                Equal(Key(@"C:\"), Key("c:/"));
+                Equal(false, Key(@"C:\") == Key(@"D:\"));
+                Equal(Key(@"\\server\share\"), Key(@"\\SERVER\SHARE\"));
+                Equal(Key(@"\\server\share\folder"), Key(@"\\SERVER\SHARE\FOLDER\"));
+                Equal(false, Key(@"\\server\share\") == Key(@"\\server\other\"));
+                Throws<IOException>(() => Key("C:relative"));
+            }
+        })),
+        ("Archive identity: independent installed and portable roots", () => WithRoot(root =>
+        {
+            var portable = Directory.CreateDirectory(Path.Combine(root, "portable")).FullName;
+            var installed = Directory.CreateDirectory(Path.Combine(root, "installed")).FullName;
+            var folder = Directory.CreateDirectory(Path.Combine(root, "output")).FullName;
+            var p = new StoragePaths(portable, installed, true);
+            var i = new StoragePaths(portable, installed, false);
+            var request = Request(folder);
+            using var first = OutputWorkspace.Create(folder, _ => { });
+            using var second = OutputWorkspace.Create(folder, _ => { });
+            using var a = DownloadArchiveTransaction.Open(first, request, p)!;
+            using var b = DownloadArchiveTransaction.Open(second, request, i)!;
+            Equal(false, DownloadArchiveTransaction.SelectPath(p, request) == DownloadArchiveTransaction.SelectPath(i, request));
+            File.AppendAllText(first.StagedArchive, "generic one\n");
+            a.Commit(first.Publish(Final(first, "one.mp3"), true, default));
+            b.VerifyUnchanged();
+            Equal(0L, new FileInfo(second.StagedArchive).Length);
+            Equal(false, File.Exists(DownloadArchiveTransaction.SelectPath(i, request)));
+        })),
+        ("Archive identity: both format directions and same-format quality repeats", () => WithRoot(root =>
+        {
+            var storage = Storage(root);
+            foreach (var firstMp3 in new[] { true, false })
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(root, firstMp3 ? "audio-first" : "video-first")).FullName;
+                foreach (var mp3 in new[] { firstMp3, !firstMp3 })
+                {
+                    var request = Request(folder) with { DownloadAsMp3 = mp3 };
+                    using (var workspace = OutputWorkspace.Create(folder, _ => { }))
+                    using (var archive = DownloadArchiveTransaction.Open(workspace, request, storage)!)
+                    {
+                        Equal(0L, new FileInfo(workspace.StagedArchive).Length);
+                        File.AppendAllText(workspace.StagedArchive, "generic same-id\n");
+                        archive.Commit(workspace.Publish(Final(workspace, mp3 ? "Media.mp3" : "Media.mp4"), mp3, default));
+                    }
+                    using var repeat = OutputWorkspace.Create(folder, _ => { });
+                    using var existing = DownloadArchiveTransaction.Open(repeat, request with { AudioQuality = "128 kbps", VideoQuality = "720p" }, storage)!;
+                    Equal("generic same-id\n", File.ReadAllText(repeat.StagedArchive));
+                    existing.VerifyUnchanged();
+                }
+                Equal("fixture media", File.ReadAllText(Path.Combine(folder, "Media.mp3")));
+                Equal("fixture media", File.ReadAllText(Path.Combine(folder, "Media.mp4")));
+            }
+        })),
+        ("Archive identity: legacy files and locks are never read, imported or modified", () => WithRoot(root =>
+        {
+            var legacy = Path.Combine(root, "downloaded.txt");
+            var legacyLock = legacy + ".mediam8.lock";
+            File.WriteAllBytes(legacy, [0xff, 0x00, 0x42]);
+            File.WriteAllText(legacyLock, "legacy coordination");
+            using var locked = new FileStream(legacy, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            using var workspace = OutputWorkspace.Create(root, _ => { });
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
+            Equal(0L, new FileInfo(workspace.StagedArchive).Length);
+            File.AppendAllText(workspace.StagedArchive, "generic new\n");
+            archive.Commit(workspace.Publish(Final(workspace, "Media.mp3"), true, default));
+            locked.Position = 0;
+            Equal(255, locked.ReadByte());
+            Equal(0, locked.ReadByte());
+            Equal(66, locked.ReadByte());
+            Equal(-1, locked.ReadByte());
+            Equal("legacy coordination", File.ReadAllText(legacyLock));
+        })),
+        ("Archive identity: disabled skipping does not touch inaccessible archive storage", () => WithRoot(root =>
+        {
+            var storage = Storage(root);
+            File.WriteAllText(storage.DataDirectory, "not a directory");
+            using var workspace = OutputWorkspace.Create(root, _ => { });
+            Equal<DownloadArchiveTransaction?>(null, DownloadArchiveTransaction.Open(workspace, Request(root, false), storage));
+            Equal(false, File.Exists(workspace.StagedArchive));
+            Equal("not a directory", File.ReadAllText(storage.DataDirectory));
+            var ex = Throws<OutputProcessingException>(() => DownloadArchiveTransaction.Open(workspace, Request(root), storage)?.Dispose());
+            Equal(OutputProblem.ArchiveUnavailable, ex.Problem);
+            Equal("not a directory", File.ReadAllText(storage.DataDirectory));
+        })),
+        ("Archive identity: separate formats and destinations use independent locks in one root", () => WithRoot(root =>
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var storage = Storage(root);
+            var folder = Directory.CreateDirectory(Path.Combine(root, "output")).FullName;
+            var other = Directory.CreateDirectory(Path.Combine(root, "other")).FullName;
+            var request = Request(folder);
+            using var one = OutputWorkspace.Create(folder, _ => { });
+            using var two = OutputWorkspace.Create(folder, _ => { });
+            using var three = OutputWorkspace.Create(other, _ => { });
+            using var four = OutputWorkspace.Create(folder, _ => { });
+            using var a = DownloadArchiveTransaction.Open(one, request, storage)!;
+            using var b = DownloadArchiveTransaction.Open(two, request with { DownloadAsMp3 = false }, storage)!;
+            using var c = DownloadArchiveTransaction.Open(three, Request(other), storage)!;
+            Throws<OutputProcessingException>(() => DownloadArchiveTransaction.Open(four, request with { Folder = folder.ToUpperInvariant() }, storage)?.Dispose());
+            a.VerifyUnchanged();
+            b.VerifyUnchanged();
+            c.VerifyUnchanged();
+        })),
+        ("Archive identity: directory masquerading as archive or lock is preserved", () => WithRoot(root =>
+        {
+            var storage = Storage(root);
+            var request = Request(root);
+            var path = DownloadArchiveTransaction.PreparePath(storage, request);
+            foreach (var conflict in new[] { path, path + ".mediam8.lock" })
+            {
+                Directory.CreateDirectory(conflict);
+                var sentinel = Path.Combine(conflict, "untouched.txt");
+                File.WriteAllText(sentinel, "keep");
+                using var workspace = OutputWorkspace.Create(root, _ => { });
+                var ex = Throws<OutputProcessingException>(() => DownloadArchiveTransaction.Open(workspace, request, storage)?.Dispose());
+                Equal(OutputProblem.ArchiveUnavailable, ex.Problem);
+                Equal("keep", File.ReadAllText(sentinel));
+                Directory.Delete(conflict, true);
+                if (File.Exists(path + ".mediam8.lock")) File.Delete(path + ".mediam8.lock");
+            }
+        })),
+        ("Archive identity: linked archives ancestor is rejected without touching target", () => WithRoot(root =>
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var storage = Storage(root);
+            Directory.CreateDirectory(storage.DataDirectory);
+            var outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+            File.WriteAllText(Path.Combine(outside, "keep.txt"), "keep");
+            using (var process = Process.Start(new ProcessStartInfo("cmd.exe",
+                $"/d /c mklink /J \"{storage.ArchivesDirectory}\" \"{outside}\"")
+                { UseShellExecute = false, CreateNoWindow = true }) ?? throw new Exception("Junction fixture failed."))
+            {
+                process.WaitForExit();
+                Equal(0, process.ExitCode);
+            }
+            try
+            {
+                using var workspace = OutputWorkspace.Create(root, _ => { });
+                Throws<OutputProcessingException>(() => DownloadArchiveTransaction.Open(workspace, Request(root), storage)?.Dispose());
+                Equal(1, Directory.GetFileSystemEntries(outside).Length);
+                Equal("keep", File.ReadAllText(Path.Combine(outside, "keep.txt")));
+            }
+            finally { Directory.Delete(storage.ArchivesDirectory, false); }
+        })),
         ("Output: private per-item workspace, normal names and literal percent paths", () => WithRoot(root =>
         {
             var destination = Directory.CreateDirectory(Path.Combine(root, "100% media")).FullName;
