@@ -12,7 +12,7 @@ internal static class OutputPreservationTests
             var storage = Storage(root);
             var request = Request(root);
             var path = DownloadArchiveTransaction.SelectPath(storage, request);
-            var expected = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            var expected = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (OperatingSystem.IsWindows()) expected = expected.ToUpperInvariant();
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(expected))).ToLowerInvariant();
             Equal(Path.Combine(root, "data", "archives", "v1-" + hash, "downloaded-mp3.txt"), path);
@@ -36,7 +36,8 @@ internal static class OutputPreservationTests
                 Equal(Key(root), Key(root.Replace('\\', '/')));
                 Equal(Key(@"C:\"), Key("c:/"));
                 Equal(false, Key(@"C:\") == Key(@"D:\"));
-                Equal(Key(@"\\server\share\"), Key(@"\\SERVER\SHARE\"));
+                Equal(Key(@"\\server\share\"), Key(@"\\SERVER\SHARE"));
+                Equal(Key(@"\\server\share\"), Key(@"\\server\share"));
                 Equal(Key(@"\\server\share\folder"), Key(@"\\SERVER\SHARE\FOLDER\"));
                 Equal(false, Key(@"\\server\share\") == Key(@"\\server\other\"));
                 Throws<IOException>(() => Key("C:relative"));
@@ -197,7 +198,7 @@ internal static class OutputPreservationTests
         })),
         ("Output: skip disabled creates no archive or coordination file", () => WithRoot(root =>
         {
-            var live = Live(root);
+            var live = Path.Combine(root, "downloaded.txt");
             File.WriteAllText(live, "legacy data");
             using var workspace = OutputWorkspace.Create(root, _ => { });
             using var transaction = DownloadArchiveTransaction.Open(workspace, Request(root, skip: false), Storage(root));
@@ -207,6 +208,7 @@ internal static class OutputPreservationTests
             Equal(false, arguments.Contains("--download-archive"));
             Equal(false, File.Exists(workspace.StagedArchive));
             Equal(false, File.Exists(live + ".mediam8.lock"));
+            Equal(false, Directory.Exists(Storage(root).ArchivesDirectory));
             Equal("legacy data", File.ReadAllText(live));
         })),
         ("Output: successful publication preserves existing other format and cleans owned workspace", () => WithRoot(root =>
