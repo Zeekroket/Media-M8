@@ -1,7 +1,7 @@
 Media M8 - .NET apphost notices
 ================================
 
-Media M8 0.5.0 is a framework-dependent single-file Windows x64 application.
+Media M8 (since v0.5.0) is a framework-dependent single-file Windows x64 application.
 The executable contains our application and the native .NET apphost, not
 Microsoft.NETCore.App or Microsoft.WindowsDesktop.App runtime libraries.
 Install Microsoft .NET 10 Desktop Runtime (x64) directly from Microsoft:
