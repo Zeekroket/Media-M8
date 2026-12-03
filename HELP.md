@@ -267,7 +267,7 @@ Custom presets store only the format and its selected quality, not the link, des
 **Help**
 - **Media M8 Help** — opens this page.
 - **Check for Updates** — checks GitHub Releases for a newer stable version. Media M8 checks quietly shortly after startup if no successful check has been recorded in the past seven days. The last successful check and its result are remembered separately for installed and portable copies, including across restarts. Manual checks remain available at any time. If a newer stable release is available, **Update available** appears in the menu bar; click it for release information. Media M8 never installs an update automatically.
-- **About Media M8** — shows version and project information. Choose **Bundled .NET host licences** to read the apphost MIT licence and notices offline. The `dotnet-licenses` directory in new packages carries readable copies. After an executable-only portable upgrade, the About viewer reflects the running executable. The separately installed Microsoft runtime is supplied by Microsoft under its applicable terms.
+- **About Media M8** — shows version and project information. Choose **.NET apphost licences** to read the apphost MIT licence and notices offline. The `dotnet-licenses` directory in new packages carries readable copies. After an executable-only portable upgrade, the About viewer reflects the running executable. The separately installed Microsoft runtime is supplied by Microsoft under its applicable terms.
 
 ### Windows diagnostic reporting
 
