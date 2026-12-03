@@ -209,7 +209,7 @@ internal static class OutputPreservationTests
             archive.Commit(delivered);
             Equal("generic first\n", File.ReadAllText(Live(root)));
         })),
-        ("Output: conflict and stopped conversion never commit staged archive records", () => WithRoot(root =>
+        ("Output: output conflict never commits staged archive records", () => WithRoot(root =>
         {
             var live = Live(root);
             File.WriteAllText(live, "generic previous\n");
@@ -223,6 +223,22 @@ internal static class OutputPreservationTests
             }
             Equal("generic previous\n", File.ReadAllText(live));
             Equal("original", File.ReadAllText(Path.Combine(root, "Media.mp3")));
+        })),
+        ("Output: cancellation before publication never commits a staged record", () => WithRoot(root =>
+        {
+            var live = Live(root);
+            File.WriteAllText(live, "generic previous\n");
+            using var workspace = OutputWorkspace.Create(root, _ => { });
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            File.AppendAllText(workspace.StagedArchive, "generic next\n");
+            archive.VerifyNewRecord();
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            var path = Final(workspace, "Media.mp3");
+            Throws<OperationCanceledException>(() => workspace.Publish(path, true, cts.Token));
+            Equal("generic previous\n", File.ReadAllText(live));
+            Equal("generic previous\ngeneric next\n", File.ReadAllText(workspace.StagedArchive));
+            Equal(true, File.Exists(path));
         })),
         ("Output: archive skip preserves original bytes and record count", () => WithRoot(root =>
         {
