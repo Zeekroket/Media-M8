@@ -32,6 +32,8 @@
     <Compile Include="../../src/MediaM8/UpdateAssetSelector.cs" Link="Production/UpdateAssetSelector.cs" />
     <Compile Include="../../src/MediaM8/RuntimeToolAcquisition.cs" Link="Production/RuntimeToolAcquisition.cs" />
     <Compile Include="../../src/MediaM8/RuntimeToolRecovery.cs" Link="Production/RuntimeToolRecovery.cs" />
+    <Compile Include="../../src/MediaM8/RuntimeToolReceipt.cs" Link="Production/RuntimeToolReceipt.cs" />
+    <Compile Include="../../src/MediaM8/RuntimeToolHealth.cs" Link="Production/RuntimeToolHealth.cs" />
     <Compile Include="../../src/MediaM8/RuntimeToolManager.cs" Link="Production/RuntimeToolManager.cs" />
     <Compile Include="../../src/MediaM8/SessionLogger.cs" Link="Production/SessionLogger.cs" />
     <Compile Include="../../src/MediaM8/DiagnosticPrivacy.cs" Link="Production/DiagnosticPrivacy.cs" />
