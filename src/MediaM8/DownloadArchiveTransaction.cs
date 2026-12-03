@@ -32,7 +32,11 @@ internal sealed class DownloadArchiveTransaction : IDisposable
     {
         if (!Path.IsPathFullyQualified(folder))
             throw new IOException("An absolute archive destination is required.");
-        var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        var normalized = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        // Canonicalize roots too: a UNC share with and without a final slash
+        // must select the same archive. Restore the separator for drive roots.
+        if (normalized.Length == 0 || (OperatingSystem.IsWindows() && normalized.EndsWith(':')))
+            normalized += Path.DirectorySeparatorChar;
         if (OperatingSystem.IsWindows())
             normalized = normalized.ToUpperInvariant();
         return "v1-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized))).ToLowerInvariant();
