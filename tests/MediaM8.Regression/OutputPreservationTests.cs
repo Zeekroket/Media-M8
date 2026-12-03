@@ -30,7 +30,7 @@ internal static class OutputPreservationTests
             var live = Live(root);
             File.WriteAllText(live, "legacy data");
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var transaction = DownloadArchiveTransaction.Open(workspace, Request(root, skip: false));
+            using var transaction = DownloadArchiveTransaction.Open(workspace, Request(root, skip: false), Storage(root));
             Equal<DownloadArchiveTransaction?>(null, transaction);
             var arguments = new List<string>();
             workspace.AddArguments(arguments, null, archiveEnabled: false);
@@ -187,7 +187,7 @@ internal static class OutputPreservationTests
             var live = Live(root);
             File.WriteAllText(live, "generic previous\n");
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             archive.VerifyUnchanged();
             File.AppendAllText(workspace.StagedArchive, "generic next\n");
             archive.VerifyNewRecord();
@@ -200,7 +200,7 @@ internal static class OutputPreservationTests
         ("Output: first archive is created only after publication", () => WithRoot(root =>
         {
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             Equal(false, File.Exists(Live(root)));
             File.AppendAllText(workspace.StagedArchive, "generic first\n");
             archive.VerifyNewRecord();
@@ -215,7 +215,7 @@ internal static class OutputPreservationTests
             File.WriteAllText(live, "generic previous\n");
             File.WriteAllText(Path.Combine(root, "Media.mp3"), "original");
             using (var workspace = OutputWorkspace.Create(root, _ => { }))
-            using (var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!)
+            using (var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!)
             {
                 File.AppendAllText(workspace.StagedArchive, "generic next\n");
                 archive.VerifyNewRecord();
@@ -229,7 +229,7 @@ internal static class OutputPreservationTests
             var live = Live(root);
             File.WriteAllText(live, "generic previous\n");
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             File.AppendAllText(workspace.StagedArchive, "generic next\n");
             archive.VerifyNewRecord();
             using var cts = new CancellationTokenSource();
@@ -245,7 +245,7 @@ internal static class OutputPreservationTests
             var live = Live(root);
             File.WriteAllText(live, "generic already\r\n");
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             workspace.VerifySkip();
             archive.VerifyUnchanged();
             Equal("generic already\r\n", File.ReadAllText(live));
@@ -254,7 +254,7 @@ internal static class OutputPreservationTests
         {
             File.WriteAllText(Live(root), "generic previous\n");
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             foreach (var staged in new[] { "generic changed\ngeneric next\n", "generic previous\n",
                 "generic previous\ngeneric next\ngeneric extra\n", "generic previous\nincomplete",
                 "generic previous\nmissingseparator\n" })
@@ -264,23 +264,23 @@ internal static class OutputPreservationTests
             }
             Equal("generic previous\n", File.ReadAllText(Live(root)));
         })),
-        ("Output: missing final newline in legacy archive is retained and cannot be appended ambiguously", () => WithRoot(root =>
+        ("Output: missing final newline in existing archive is retained and cannot be appended ambiguously", () => WithRoot(root =>
         {
             File.WriteAllText(Live(root), "generic previous");
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             File.AppendAllText(workspace.StagedArchive, "generic next\n");
             Throws<OutputProcessingException>(archive.VerifyNewRecord);
             Equal("generic previous", File.ReadAllText(Live(root)));
         })),
-        ("Output: same legacy destination excludes other writers and cooperating transactions", () => WithRoot(root =>
+        ("Output: same product archive excludes other writers and cooperating transactions", () => WithRoot(root =>
         {
             if (!OperatingSystem.IsWindows()) return;
             File.WriteAllText(Live(root), "generic previous\n");
             using var first = OutputWorkspace.Create(root, _ => { });
             using var second = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(first, Request(root))!;
-            Throws<OutputProcessingException>(() => DownloadArchiveTransaction.Open(second, Request(root))?.Dispose());
+            using var archive = DownloadArchiveTransaction.Open(first, Request(root), Storage(root))!;
+            Throws<OutputProcessingException>(() => DownloadArchiveTransaction.Open(second, Request(root), Storage(root))?.Dispose());
             Throws<IOException>(() => File.AppendAllText(Live(root), "external next\n"));
             Equal("generic previous\n", File.ReadAllText(Live(root)));
         })),
@@ -290,8 +290,8 @@ internal static class OutputPreservationTests
             var b = Directory.CreateDirectory(Path.Combine(root, "b")).FullName;
             using var first = OutputWorkspace.Create(a, _ => { });
             using var second = OutputWorkspace.Create(b, _ => { });
-            using var one = DownloadArchiveTransaction.Open(first, Request(a))!;
-            using var two = DownloadArchiveTransaction.Open(second, Request(b))!;
+            using var one = DownloadArchiveTransaction.Open(first, Request(a), Storage(a))!;
+            using var two = DownloadArchiveTransaction.Open(second, Request(b), Storage(b))!;
             File.AppendAllText(first.StagedArchive, "generic a\n");
             File.AppendAllText(second.StagedArchive, "generic b\n");
             one.Commit(first.Publish(Final(first, "Media.mp4"), false, default));
@@ -302,7 +302,7 @@ internal static class OutputPreservationTests
         ("Output: competing archive creation after media delivery preserves both records and delivered file", () => WithRoot(root =>
         {
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             File.AppendAllText(workspace.StagedArchive, "generic ours\n");
             archive.VerifyNewRecord();
             var delivered = workspace.Publish(Final(workspace, "Media.mp3"), true, default);
@@ -319,7 +319,7 @@ internal static class OutputPreservationTests
             if (!OperatingSystem.IsWindows()) return;
             File.WriteAllText(Live(root), "generic previous\n");
             using var workspace = OutputWorkspace.Create(root, _ => { });
-            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root))!;
+            using var archive = DownloadArchiveTransaction.Open(workspace, Request(root), Storage(root))!;
             File.AppendAllText(workspace.StagedArchive, "generic ours\n");
             var moved = Path.Combine(root, "old-archive.txt");
             File.Move(Live(root), moved);
@@ -352,7 +352,8 @@ internal static class OutputPreservationTests
         }))
     ];
 
-    private static string Live(string root) => Path.Combine(root, "downloaded.txt");
+    private static StoragePaths Storage(string root) => new(root, root, portable: true);
+    private static string Live(string root) => DownloadArchiveTransaction.PreparePath(Storage(root), Request(root));
     private static DownloadRequest Request(string root, bool skip = true) =>
         new("https://example.invalid/fixture", "Media", root, false, skip, false, true, "320 kbps", "Best");
     private static string Final(OutputWorkspace workspace, string name)
