@@ -37,6 +37,7 @@ internal static class DownloadPlanner
 
         var arguments = new List<string>
         {
+            "--ignore-config", "--no-plugin-dirs", "--simulate",
             "--flat-playlist",
             "--dump-json",
             "--yes-playlist",
