@@ -7,7 +7,11 @@ internal enum RuntimeToolState
 {
     Ready,
     Missing,
-    UpdateAvailable
+    UpdateAvailable,
+    AttentionRequired,
+    Legacy,
+    RecoveryRequired,
+    VersionUnknown
 }
 
 internal sealed record RuntimeToolHealthItem(
@@ -15,17 +19,17 @@ internal sealed record RuntimeToolHealthItem(
     RuntimeToolState State,
     string? InstalledVersion,
     string? LatestVersion,
-    string Detail);
+    string Detail,
+    ToolReceiptEvidence? Receipt = null);
 
 internal sealed record RuntimeToolHealthReport(
     IReadOnlyList<RuntimeToolHealthItem> Items)
 {
     public RuntimeToolState OverallState =>
-        Items.Any(item => item.State == RuntimeToolState.Missing)
-            ? RuntimeToolState.Missing
-            : Items.Any(item => item.State == RuntimeToolState.UpdateAvailable)
-                ? RuntimeToolState.UpdateAvailable
-                : RuntimeToolState.Ready;
+        new[] { RuntimeToolState.RecoveryRequired, RuntimeToolState.AttentionRequired,
+            RuntimeToolState.Missing, RuntimeToolState.UpdateAvailable, RuntimeToolState.Legacy,
+            RuntimeToolState.VersionUnknown, RuntimeToolState.Ready }
+            .First(state => state == RuntimeToolState.Ready || Items.Any(item => item.State == state));
 }
 
 internal static class RuntimeToolHealthChecker
@@ -37,57 +41,57 @@ internal static class RuntimeToolHealthChecker
 
     private static readonly HttpClient HttpClient = CreateHttpClient();
 
-    public static async Task<RuntimeToolHealthReport> CheckAsync(
+    public static Task<RuntimeToolHealthReport> CheckAsync(
+        string toolsDirectory, CancellationToken cancellationToken) =>
+        CheckAsync(toolsDirectory, cancellationToken, RunToolAsync, GetLatestReleaseTagAsync);
+
+    internal static async Task<RuntimeToolHealthReport> CheckAsync(
         string toolsDirectory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<string, string, CancellationToken, Task<(bool Success, string Output)>> run,
+        Func<string, CancellationToken, Task<string>> latest)
     {
         using var toolUse = RuntimeToolUse.Open(toolsDirectory, exclusive: false);
-        if (Enum.GetValues<RuntimeToolKind>().Any(kind => RuntimeToolRecovery.IsPending(toolsDirectory, kind)))
-            throw new InvalidOperationException("Tool recovery is pending. Retry Tools → Update download tools to restore a consistent group. Recovery files have been retained.");
+        var groups = Enum.GetValues<RuntimeToolKind>();
+        if (groups.Any(kind => RuntimeToolRecovery.IsPending(toolsDirectory, kind)))
+            return new RuntimeToolHealthReport(groups.Select(kind => new RuntimeToolHealthItem(
+                RuntimeToolSource.For(kind).DisplayName,
+                RuntimeToolState.RecoveryRequired, null, null,
+                RuntimeToolRecovery.IsPending(toolsDirectory, kind)
+                    ? "Recovery is pending or inaccessible for this group. Retry the manual tool update."
+                    : "Not checked while another group needs recovery.")).ToArray());
+
+        var evidence = await Task.Run(() => groups.ToDictionary(kind => kind,
+            kind => RuntimeToolReceipt.Inspect(toolsDirectory, kind, cancellationToken)), cancellationToken);
         var paths = RuntimeToolManager.GetToolPaths(toolsDirectory);
 
-        var ytDlpTask = CheckVersionedToolAsync(
-            "yt-dlp",
-            paths.YtDlp,
-            "--version",
-            YtDlpLatestReleaseApiUrl,
-            ParseYtDlpVersion,
-            cancellationToken);
-
-        var denoTask = CheckVersionedToolAsync(
-            "Deno",
-            paths.Deno,
-            "--version",
-            DenoLatestReleaseApiUrl,
-            ParseDenoVersion,
-            cancellationToken);
-
-        var ffmpegTask = CheckRunnableToolAsync(
-            "FFmpeg",
-            paths.FFmpeg,
-            "-version",
-            cancellationToken);
-
-        var ffprobeTask = CheckRunnableToolAsync(
-            "ffprobe",
-            paths.FFprobe,
-            "-version",
-            cancellationToken);
-
-        await Task.WhenAll(
-            ytDlpTask,
-            denoTask,
-            ffmpegTask,
-            ffprobeTask);
-
-        return new RuntimeToolHealthReport(
-            new[]
+        async Task<RuntimeToolHealthItem> Inspect(RuntimeToolKind kind, string name, string? path,
+            string arguments, string? api, Func<string, Version?>? parse)
+        {
+            var receipt = evidence[kind];
+            if (receipt.BlocksCheck)
+                return new(name, RuntimeToolState.AttentionRequired, null, null,
+                    "Executable startup and version not checked. Review the local receipt and use manual Update download tools if repair is needed.", receipt);
+            var item = api is null
+                ? await CheckRunnableToolAsync(name, path, arguments, run, cancellationToken)
+                : await CheckVersionedToolAsync(name, path, arguments, api, parse!, run, latest, cancellationToken);
+            return item with
             {
-                await ytDlpTask,
-                await ffmpegTask,
-                await ffprobeTask,
-                await denoTask
-            });
+                Receipt = receipt,
+                State = receipt.State == ToolReceiptState.Legacy &&
+                    item.State is RuntimeToolState.Ready or RuntimeToolState.VersionUnknown
+                    ? RuntimeToolState.Legacy : item.State
+            };
+        }
+
+        var ytDlpTask = Inspect(RuntimeToolKind.YtDlp, "yt-dlp", paths.YtDlp, "--version",
+            YtDlpLatestReleaseApiUrl, ParseYtDlpVersion);
+        var ffmpegTask = Inspect(RuntimeToolKind.FFmpeg, "FFmpeg", paths.FFmpeg, "-version", null, null);
+        var ffprobeTask = Inspect(RuntimeToolKind.FFmpeg, "ffprobe", paths.FFprobe, "-version", null, null);
+        var denoTask = Inspect(RuntimeToolKind.Deno, "Deno", paths.Deno, "--version",
+            DenoLatestReleaseApiUrl, ParseDenoVersion);
+
+        return new RuntimeToolHealthReport(await Task.WhenAll(ytDlpTask, ffmpegTask, ffprobeTask, denoTask));
     }
 
     private static async Task<RuntimeToolHealthItem> CheckVersionedToolAsync(
@@ -96,6 +100,8 @@ internal static class RuntimeToolHealthChecker
         string arguments,
         string latestReleaseApiUrl,
         Func<string, Version?> parseInstalledVersion,
+        Func<string, string, CancellationToken, Task<(bool Success, string Output)>> run,
+        Func<string, CancellationToken, Task<string>> latest,
         CancellationToken cancellationToken)
     {
         if (path is null)
@@ -103,7 +109,7 @@ internal static class RuntimeToolHealthChecker
             return Missing(name);
         }
 
-        var output = await RunToolAsync(
+        var output = await run(
             path,
             arguments,
             cancellationToken);
@@ -123,15 +129,15 @@ internal static class RuntimeToolHealthChecker
         {
             return new RuntimeToolHealthItem(
                 name,
-                RuntimeToolState.Ready,
+                RuntimeToolState.VersionUnknown,
+                output.Output.Split('\n').FirstOrDefault()?.Trim(),
                 null,
-                null,
-                $"{name} is installed and starts successfully. Version could not be compared reliably.");
+                $"{name} starts successfully. Version comparison unavailable: installed version could not be parsed reliably.");
         }
 
         try
         {
-            var latestTag = await GetLatestReleaseTagAsync(
+            var latestTag = await latest(
                 latestReleaseApiUrl,
                 cancellationToken);
             var latestVersion = ParseReleaseVersion(latestTag);
@@ -149,19 +155,21 @@ internal static class RuntimeToolHealthChecker
 
             return new RuntimeToolHealthItem(
                 name,
-                RuntimeToolState.Ready,
+                latestVersion is null ? RuntimeToolState.VersionUnknown : RuntimeToolState.Ready,
                 installedVersion.ToString(),
                 latestVersion?.ToString(),
-                $"{name} is installed and working.");
+                latestVersion is null ? $"{name} starts successfully. Version comparison unavailable: release tag could not be parsed."
+                    : $"{name} starts successfully. No newer release detected by this comparison.");
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch
         {
             return new RuntimeToolHealthItem(
                 name,
-                RuntimeToolState.Ready,
+                RuntimeToolState.VersionUnknown,
                 installedVersion.ToString(),
                 null,
-                $"{name} is installed and working. The latest version could not be checked.");
+                $"{name} starts successfully. Version comparison unavailable: latest release could not be checked.");
         }
     }
 
@@ -169,6 +177,7 @@ internal static class RuntimeToolHealthChecker
         string name,
         string? path,
         string arguments,
+        Func<string, string, CancellationToken, Task<(bool Success, string Output)>> run,
         CancellationToken cancellationToken)
     {
         if (path is null)
@@ -176,7 +185,7 @@ internal static class RuntimeToolHealthChecker
             return Missing(name);
         }
 
-        var output = await RunToolAsync(
+        var output = await run(
             path,
             arguments,
             cancellationToken);
@@ -203,7 +212,7 @@ internal static class RuntimeToolHealthChecker
             RuntimeToolState.Ready,
             firstLine,
             null,
-            $"{name} is installed and working. Automatic version comparison is not available for this tool.");
+            $"{name} starts successfully. Automatic version comparison unavailable for this build source.");
     }
 
     private static RuntimeToolHealthItem Missing(string name)
@@ -258,6 +267,7 @@ internal static class RuntimeToolHealthChecker
 
             return (process.ExitCode == 0, output.Trim());
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch
         {
             return (false, string.Empty);
