@@ -2381,7 +2381,10 @@ internal sealed class MainForm : Form
             foreach (var item in plan.Items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                using var output = OutputWorkspace.Create(request.Folder, AddUiLog);
+                using var archive = DownloadArchiveTransaction.Open(output, request);
                 var arguments = BuildYtDlpArguments(
+                    output,
                     request,
                     item.Url,
                     runtimeTools,
@@ -2394,6 +2397,8 @@ internal sealed class MainForm : Form
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         DestinationFolder.Validate(request.Folder, createIfMissing: false);
+                        output.PrepareAttempt();
+                        archive?.VerifyUnchanged();
                         SetPreparingItem(item.Index, item.Total);
                         return await RunDownloadAsync(
                             runtimeTools.YtDlp,
@@ -2426,11 +2431,29 @@ internal sealed class MainForm : Form
                         diagnosis: result.Diagnosis);
                 }
 
-                itemResults.Record(result.ArchiveOnly, result.ArchiveSkipCount);
                 if (result.ArchiveOnly)
                 {
+                    output.VerifySkip();
+                    archive?.VerifyUnchanged();
                     AddUiLog($"Item {item.Index}: Skipped — already downloaded.");
                 }
+                else
+                {
+                    _status.Text = "Verifying final media...";
+                    var finalPath = output.ReadFinalPath(request.DownloadAsMp3);
+                    await output.VerifyMediaAsync(runtimeTools.FFprobe, finalPath,
+                        request.DownloadAsMp3, cancellationToken);
+                    archive?.VerifyNewRecord();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    DestinationFolder.Validate(request.Folder, createIfMissing: false);
+                    _status.Text = "Delivering final media...";
+                    var delivered = output.Publish(finalPath, request.DownloadAsMp3, cancellationToken);
+                    // Once delivered, finish recording the item even if STOP is requested.
+                    archive?.Commit(delivered);
+                    AddUiLog("Delivered: " + delivered);
+                }
+                itemResults.Record(result.ArchiveOnly, result.ArchiveSkipCount);
+                output.Finish();
             }
 
             if (itemResults.State == DownloadQueueState.Skipped)
@@ -2529,6 +2552,7 @@ internal sealed class MainForm : Form
     }
 
     private List<string> BuildYtDlpArguments(
+        OutputWorkspace output,
         DownloadRequest request,
         string url,
         RuntimeToolPaths runtimeTools,
@@ -2562,24 +2586,7 @@ internal sealed class MainForm : Form
         arguments.Add(
             Path.GetDirectoryName(runtimeTools.FFmpeg)!);
 
-        arguments.Add("--no-playlist");
-
-        var outputTemplate = playlistIndex is > 0
-            ? Path.Combine(
-                request.Folder,
-                $"{playlistIndex.Value:D3} - %(title)s.%(ext)s")
-            : Path.Combine(
-                request.Folder,
-                "%(title)s.%(ext)s");
-
-        if (request.SkipPreviouslyDownloaded)
-        {
-            arguments.Add("--download-archive");
-            arguments.Add(
-                Path.Combine(
-                    request.Folder,
-                    "downloaded.txt"));
-        }
+        output.AddArguments(arguments, playlistIndex, request.SkipPreviouslyDownloaded);
 
         if (request.DownloadAsMp3)
         {
@@ -2603,8 +2610,6 @@ internal sealed class MainForm : Form
             arguments.Add("mkv");
         }
 
-        arguments.Add("-o");
-        arguments.Add(outputTemplate);
         arguments.Add(url);
 
         return arguments;
