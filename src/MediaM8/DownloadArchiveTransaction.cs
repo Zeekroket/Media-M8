@@ -73,7 +73,11 @@ internal sealed class DownloadArchiveTransaction : IDisposable
         }
     }
 
-    internal void VerifyUnchanged() => VerifyStage(expectRecord: false);
+    internal void VerifyUnchanged()
+    {
+        VerifyStage(expectRecord: false);
+        VerifyLive();
+    }
 
     internal void VerifyNewRecord()
     {
