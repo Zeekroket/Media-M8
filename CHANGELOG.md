@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Separate native MP3 and video download archives by normalized destination in application-owned data; preserve legacy archives and commit records only after safe delivery.
 - Isolate per-item download and postprocessing from existing user media; verify final output, publish without overwriting, retain recovery artifacts on failure and commit native download archives only after delivery.
 - Improve visibility of the existing Media M8 icon on dark taskbars and title bars with a light outline, retaining its original artwork and all icon sizes.
 
